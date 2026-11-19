@@ -33,7 +33,8 @@ class LocalBackup
 
     /**
      * The files this class writes, by pattern: the database copies, the unsynced sales exports and the support files
-     * (SupportBundle). A fresh start removes only these, never another sylloo-pos-* file such as a settings export.
+     * (the PC's zip, the core's JSON SupportBundle). A fresh start removes only these, never another sylloo-pos-* file
+     * such as a settings export.
      *
      * @var list<string>
      */
@@ -42,6 +43,7 @@ class LocalBackup
         self::FILE_PREFIX.'unsynced-sales-*.json',
         self::FILE_PREFIX.'unsynced-sales-*.csv',
         self::FILE_PREFIX.'support-*.zip',
+        self::FILE_PREFIX.'support-*.json',
     ];
 
     /**

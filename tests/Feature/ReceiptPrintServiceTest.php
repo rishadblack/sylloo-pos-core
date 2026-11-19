@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\File;
+use Rishadblack\SyllooPosCore\Desks\SaleDesk;
 use Rishadblack\SyllooPosCore\Models\User;
 use Rishadblack\SyllooPosCore\Services\ReceiptPrintService;
 
@@ -44,4 +45,20 @@ it('names the cashier given on the sample receipt', function () {
 
     expect($receipts->sampleOrder($cashier)->creator?->name)->toBe('Rahim')
         ->and($receipts->sampleOrder()->creator)->toBeNull();
+});
+
+it('prints a card payment with its last four digits and its reference, as the due-collection receipt does', function () {
+    readyTill();
+    $sale = SaleDesk::forWalkIn();
+    $sale->add(tillProduct('Tea', 50.0)->id);
+    $order = $sale->complete(tillCard(), 50.0, '501', ref: 'SLIP-77', cardLast4: '1234');
+
+    $html = app(ReceiptPrintService::class)->render($order);
+
+    expect($html)->toContain('****1234 · SLIP-77');
+
+    $cash = SaleDesk::forWalkIn();
+    $cash->add(tillProduct('Milk', 90.0)->id);
+
+    expect(app(ReceiptPrintService::class)->render($cash->complete(tillCash(), 100.0, '501')))->not->toContain('****');
 });

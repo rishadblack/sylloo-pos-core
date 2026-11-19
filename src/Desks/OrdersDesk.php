@@ -93,6 +93,8 @@ class OrdersDesk
             'state' => $state,
             'state_text' => match (true) {
                 $state === 'synced' && $order->needsChecking() => __('till.order_needs_checking'),
+                // The office refused it for missing serial numbers (SerialDesk::saveFix()).
+                $order->needsSerialFix() => __('till.order_fix_serials'),
                 default => __('till.order_'.$state),
             },
         ];

@@ -218,14 +218,6 @@ it('refuses a sale that is empty, short or a card paying more than is due, and s
         ->and(Order::query()->count())->toBe(0);
 });
 
-it('does not sell a product with variants or serial numbers yet', function () {
-    $phone = tillProduct('Phone', 10000.0, attributes: ['is_serialize' => 1]);
-    $desk = SaleDesk::forWalkIn();
-
-    expect($desk->add($phone->id))->toBe('Phone has variants or serial numbers: it can not be sold on this till yet.')
-        ->and($desk->isEmpty())->toBeTrue();
-});
-
 it('refuses a sale while the till has no walk-in customer or no till number', function () {
     $desk = SaleDesk::forWalkIn();
     $desk->add(tillProduct('Tea', 50.0)->id);

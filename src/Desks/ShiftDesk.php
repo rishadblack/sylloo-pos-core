@@ -7,6 +7,7 @@ use Rishadblack\SyllooPosCore\Models\CashMovement;
 use Rishadblack\SyllooPosCore\Models\DailyCategory;
 use Rishadblack\SyllooPosCore\Models\Shift;
 use Rishadblack\SyllooPosCore\Models\User;
+use Rishadblack\SyllooPosCore\Services\AuditTrail;
 use Rishadblack\SyllooPosCore\Services\CashDrawer;
 use Rishadblack\SyllooPosCore\Services\ShiftRegister;
 use Rishadblack\SyllooPosCore\Services\StaffDirectory;
@@ -19,8 +20,9 @@ use Rishadblack\SyllooPosCore\Services\StaffDirectory;
  * amount as text, Bangla digits too) and the cashier's user id, and shows the answer or the {@see ShiftRefused}
  * sentence. It names no screen and no platform.
  *
- * Taking cash out needs the `drawer` right; a manager's PIN for a cashier without it is the Approval desk's (phase 4),
- * so this desk refuses with a sentence until then.
+ * Taking cash out needs the `drawer` right or a manager's approval, as does opening the drawer without a sale: the
+ * approver's id comes from the {@see ApprovalDesk} ({@see self::checkMove()} first, so the manager is asked only for
+ * cash the till would take).
  */
 class ShiftDesk
 {
@@ -139,17 +141,17 @@ class ShiftDesk
     }
 
     /**
-     * Put cash into the drawer or take it out, with a reason (and a category when the office sent some). Taking it
-     * out needs the `drawer` right. The drawer opens when the till has one.
+     * The checks of a cash movement before it is saved or a manager is asked for it (WithTerminalShift::moveCash()'s
+     * validation): the cashier's open shift, an amount above 0, the category when the office sent some, and a reason.
+     * Answers the amount, rounded to cents.
      *
      * @throws ShiftRefused
      */
-    public function moveCash(?string $cashierId, string $type, string|float|int|null $amount, ?string $reason, ?string $categoryId = null): CashMovement
+    public function checkMove(?string $cashierId, string $type, string|float|int|null $amount, ?string $reason, ?string $categoryId = null): float
     {
         $cashier = $this->cashier($cashierId) ?? throw new ShiftRefused(__('shift.sign_in_first'));
-        $shift = $this->register->current($cashier) ?? throw new ShiftRefused(__('shift.open_first'));
+        $this->register->current($cashier) ?? throw new ShiftRefused(__('shift.open_first'));
         $value = self::amount($amount);
-        $reason = trim((string) $reason);
         $categories = $this->categories($type);
 
         if (! in_array($type, [CashMovement::IN, CashMovement::OUT], true)) {
@@ -172,21 +174,72 @@ class ShiftDesk
             throw new ShiftRefused(__('shift.category_required'));
         }
 
-        if ($reason === '') {
+        if (trim((string) $reason) === '') {
             throw new ShiftRefused(__('shift.reason_required'));
         }
 
-        if ($type === CashMovement::OUT && ! $this->staff->cashierMay(self::CASH_OUT_RIGHT, null, $cashier)) {
+        return round($value, 2);
+    }
+
+    /**
+     * Whether taking cash out needs a manager: the cashier lacks the `drawer` right.
+     */
+    public function cashOutNeedsApproval(?string $cashierId): bool
+    {
+        $cashier = $this->cashier($cashierId);
+
+        return $cashier === null || ! $this->staff->cashierMay(self::CASH_OUT_RIGHT, null, $cashier);
+    }
+
+    /**
+     * Put cash into the drawer or take it out, with a reason (and a category when the office sent some). Taking it
+     * out needs the `drawer` right, or `$approvedBy`: the manager the Approval desk accepted, kept on the movement. The
+     * drawer opens when the till has one.
+     *
+     * @throws ShiftRefused
+     */
+    public function moveCash(?string $cashierId, string $type, string|float|int|null $amount, ?string $reason, ?string $categoryId = null, ?string $approvedBy = null): CashMovement
+    {
+        $value = $this->checkMove($cashierId, $type, $amount, $reason, $categoryId);
+        $cashier = $this->cashier($cashierId);
+        $shift = $this->register->current($cashier);
+
+        if ($type === CashMovement::OUT && blank($approvedBy) && $this->cashOutNeedsApproval($cashierId)) {
             throw new ShiftRefused(__('shift.cash_out_needs_right'));
         }
 
-        $movement = $this->register->move($shift, $type, round($value, 2), $reason, null, $categories->isEmpty() ? null : (string) $categoryId);
+        $categories = $this->categories($type);
+        $movement = $this->register->move($shift, $type, $value, trim((string) $reason), blank($approvedBy) ? null : $approvedBy, $categories->isEmpty() ? null : (string) $categoryId);
 
         if (CashDrawer::isOn()) {
             app(CashDrawer::class)->open();
         }
 
         return $movement;
+    }
+
+    /**
+     * Open the drawer without a sale (giving change, a check; WithTerminalShift::openDrawer()): it needs the `drawer`
+     * right, or a manager's approval ({@see ApprovalDesk}) whose id comes as $approvedBy. It is kept in the audit trail
+     * (`drawer_open`) before the kick. Returns whether the printer took the kick.
+     *
+     * @throws ShiftRefused
+     */
+    public function openDrawer(?string $cashierId, ?string $approvedBy = null): bool
+    {
+        $cashier = $this->cashier($cashierId) ?? throw new ShiftRefused(__('shift.sign_in_first'));
+
+        if (! CashDrawer::isOn()) {
+            throw new ShiftRefused(__('shift.drawer_off'));
+        }
+
+        if (blank($approvedBy) && ! $this->staff->cashierMay(ApprovalDesk::DRAWER, null, $cashier)) {
+            throw new ShiftRefused(__('shift.drawer_needs_right'));
+        }
+
+        AuditTrail::record('drawer_open', [], approvedBy: blank($approvedBy) ? null : $approvedBy, userId: (string) $cashier->getKey());
+
+        return app(CashDrawer::class)->open();
     }
 
     /**

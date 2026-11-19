@@ -164,7 +164,7 @@
 
     <table class="totals">
         @foreach ($order['transactions'] as $transaction)
-            <tr><td>{{ $transaction['payment_method'] ?: 'Payment' }}</td><td>{{ $transaction['amount'] }}</td></tr>
+            <tr><td>{{ $transaction['payment_method'] ?: 'Payment' }}{{ filled($transaction['card_last4'] ?? null) ? ' ****'.$transaction['card_last4'] : '' }}{{ filled($transaction['ref'] ?? null) ? ' · '.$transaction['ref'] : '' }}</td><td>{{ $transaction['amount'] }}</td></tr>
         @endforeach
         <tr class="bold"><td>{{ ($order['is_return'] ?? false) ? 'Refunded' : 'Paid' }}</td><td>{{ $order['paid_amount'] }}</td></tr>
         @if ((float) $order['pay_change_amount'] > 0)

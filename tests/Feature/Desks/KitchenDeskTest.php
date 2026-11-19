@@ -1,0 +1,240 @@
+<?php
+
+use Illuminate\Support\Facades\Queue;
+use Rishadblack\SyllooPosCore\Contracts\ReceiptPrinter;
+use Rishadblack\SyllooPosCore\Desks\KitchenDesk;
+use Rishadblack\SyllooPosCore\Desks\SaleDesk;
+use Rishadblack\SyllooPosCore\Desks\SaleRefused;
+use Rishadblack\SyllooPosCore\Desks\TablesDesk;
+use Rishadblack\SyllooPosCore\Models\AddonGroup;
+use Rishadblack\SyllooPosCore\Models\AuditLog;
+use Rishadblack\SyllooPosCore\Models\Category;
+use Rishadblack\SyllooPosCore\Models\KitchenTicket;
+use Rishadblack\SyllooPosCore\Models\Order;
+use Rishadblack\SyllooPosCore\Support\KitchenStations;
+
+/*
+ * The Kitchen desk (T5.1, the PC's WithTerminalKitchen, WithTerminalAddons and WithKitchenSettings): send to kitchen
+ * (only what is new, one ticket per station), printing on each station's printer with Retry and Reprint, taking off a
+ * line the kitchen has with a reason (a CANCEL ticket), add-ons and notes on a dish, and the stations.
+ */
+
+/**
+ * A kitchen printer that keeps what it printed and can be switched off.
+ */
+function kitchenPrinter(): object
+{
+    $printer = new class implements ReceiptPrinter
+    {
+        /** @var list<array{html: string, printer: ?string}> */
+        public array $printed = [];
+
+        public bool $off = false;
+
+        public function print(string $html, ?string $printer, array $settings): void
+        {
+            if ($this->off) {
+                throw new RuntimeException('The printer did not answer.');
+            }
+
+            $this->printed[] = ['html' => $html, 'printer' => $printer];
+        }
+
+        public function printers(): array
+        {
+            return [];
+        }
+    };
+
+    app()->instance(ReceiptPrinter::class, $printer);
+
+    return $printer;
+}
+
+beforeEach(function () {
+    Queue::fake();
+    readyTill();
+    restaurantOn();
+    $this->printer = kitchenPrinter();
+    $this->desk = app(KitchenDesk::class);
+    $this->tables = app(TablesDesk::class);
+    $this->drinks = Category::query()->create(['name' => ['en' => 'Drinks'], 'status' => 1]);
+    $this->rice = tillProduct('Fried rice', 200.0);
+    $this->tea = tillProduct('Tea', 50.0, attributes: ['category_ids' => [(string) $this->drinks->id]]);
+    $this->table = diningTable('T1');
+    KitchenStations::save([
+        ['name' => 'Kitchen', 'printer' => 'bt:AA:BB:CC:DD:EE:01', 'categories' => [], 'default' => true],
+        ['name' => 'Bar', 'printer' => 'net:192.168.1.60', 'categories' => [(string) $this->drinks->id]],
+    ], false);
+});
+
+/**
+ * The open bill of T1 with these products (one each).
+ *
+ * @return array<string, mixed>
+ */
+function kitchenBill(array $products): array
+{
+    $sale = SaleDesk::forWalkIn();
+
+    foreach ($products as $product) {
+        $sale->add((string) $product->id);
+    }
+
+    return app(TablesDesk::class)->open((string) test()->table->id, ['lines' => $sale->lines()], null);
+}
+
+it('sends what is new to each station, counts it as sent and prints on the station printer', function () {
+    $bill = kitchenBill([$this->rice, $this->tea]);
+
+    expect($this->desk->unsentCount($bill['lines']))->toBe(2);
+
+    $sent = $this->desk->send(SaleDesk::forWalkIn($bill['lines']), $bill['table'], [], null);
+
+    expect($sent['tickets'])->toBe(2)
+        ->and($this->desk->unsentCount($sent['cart']['lines']))->toBe(0)
+        ->and(collect($sent['cart']['lines'])->pluck('kitchen_sent')->all())->toBe([1.0, 1.0])
+        ->and(fn () => $this->desk->send(SaleDesk::forWalkIn($sent['cart']['lines']), $sent['cart']['table'], [], null))->toThrow(SaleRefused::class, __('till.kitchen_nothing_new'));
+
+    $printed = $this->desk->printWaiting();
+
+    expect($printed['printed'])->toBe(2)
+        ->and($printed['message'])->toBeNull()
+        ->and(collect($this->printer->printed)->pluck('printer')->sort()->values()->all())->toBe(['bt:AA:BB:CC:DD:EE:01', 'net:192.168.1.60']);
+
+    // One more rice: only that goes.
+    $sale = SaleDesk::forWalkIn($sent['cart']['lines']);
+    $sale->change($sale->lines()[0]['row_id'], 1);
+    $this->desk->send($sale, $sent['cart']['table'], [], null);
+
+    expect(KitchenTicket::query()->latest('number')->first()->lines[0])->toMatchArray(['name' => 'Fried rice', 'quantity' => 1.0]);
+});
+
+it('keeps a ticket the printer did not take, with Retry and Reprint from the kitchen list', function () {
+    $bill = kitchenBill([$this->rice]);
+    $this->desk->send(SaleDesk::forWalkIn($bill['lines']), $bill['table'], [], null);
+    $this->printer->off = true;
+
+    $result = $this->desk->printWaiting();
+    $ticket = KitchenTicket::query()->first();
+
+    expect($result['failed'])->toBe(['Kitchen'])
+        ->and($result['message'])->toBe(__('till.kitchen_not_printed', ['stations' => 'Kitchen']))
+        ->and($this->desk->problemCount())->toBe(1)
+        ->and($this->desk->list()[0])->toMatchArray(['status' => 'failed', 'station' => 'Kitchen', 'table' => 'T1']);
+
+    $this->printer->off = false;
+
+    expect($this->desk->retry((string) $ticket->id))->toBeTrue()
+        ->and($this->desk->problemCount())->toBe(0)
+        ->and($this->desk->reprint((string) $ticket->id))->toBeTrue()
+        ->and(KitchenTicket::query()->where('kind', KitchenTicket::KIND_REPRINT)->count())->toBe(1);
+});
+
+it('takes a line the kitchen has off only through the kitchen, with a reason and a CANCEL ticket', function () {
+    $bill = kitchenBill([$this->rice, $this->tea]);
+    $sent = $this->desk->send(SaleDesk::forWalkIn($bill['lines']), $bill['table'], [], null)['cart'];
+    $riceRow = $sent['lines'][0]['row_id'];
+
+    // The sale desk leaves it alone.
+    $sale = SaleDesk::forWalkIn($sent['lines']);
+    $sale->remove($riceRow);
+    $sale->setQuantity($riceRow, 0.5);
+    expect($sale->lines())->toHaveCount(2)
+        ->and($sale->lines()[0]['quantity'])->toBe(1.0)
+        ->and($sale->removeWithReason($riceRow, 'Other'))->toBe(__('till.kitchen_void_needed'))
+        ->and(KitchenDesk::needsVoid($sent['lines'][0], 0))->toBeTrue()
+        ->and(fn () => $this->desk->takeOff($sale, $sent['table'], [], $riceRow, 0, null, null, null))->toThrow(SaleRefused::class);
+
+    $after = $this->desk->takeOff($sale, $sent['table'], [], $riceRow, 0, 'Customer changed their mind', 'mgr-1', null);
+
+    expect(collect($after['lines'])->pluck('name')->all())->toBe(['Tea'])
+        ->and(KitchenTicket::query()->where('kind', KitchenTicket::KIND_CANCEL)->first()->lines[0])->toMatchArray(['name' => 'Fried rice', 'quantity' => 1.0])
+        ->and(AuditLog::query()->where('action', 'kitchen_cancelled')->first())->approved_by->toBe('mgr-1')
+        ->and(AuditLog::query()->where('action', 'kitchen_cancelled')->first()->order_code)->toBe(Order::query()->find($sent['table']['bill_id'])->code);
+});
+
+it('sends nothing to the kitchen without a table', function () {
+    $sale = SaleDesk::forWalkIn();
+    $sale->add((string) $this->rice->id);
+
+    expect(fn () => $this->desk->send($sale, ['table_id' => null, 'bill_id' => null], [], null))->toThrow(SaleRefused::class, __('till.kitchen_needs_table'))
+        ->and(KitchenTicket::query()->count())->toBe(0);
+});
+
+it('cancels in the kitchen everything it has of a bill that is cleared', function () {
+    $bill = kitchenBill([$this->rice, $this->tea]);
+    $sent = $this->desk->send(SaleDesk::forWalkIn($bill['lines']), $bill['table'], [], null)['cart'];
+    $code = Order::query()->find($sent['table']['bill_id'])->code;
+
+    expect($this->desk->cancelBill((string) $sent['table']['bill_id']))->toBe(2)
+        ->and(KitchenTicket::query()->where('kind', KitchenTicket::KIND_CANCEL)->count())->toBe(2)
+        ->and(AuditLog::query()->where('action', 'kitchen_cancelled')->first())->order_code->toBe($code)
+        ->and($this->desk->cancelBill('no-such-bill'))->toBe(0);
+});
+
+it('asks for the add-ons of a dish: its own line, priced add-ons under it, choices and a note for the cook', function () {
+    $cheese = tillProduct('Extra cheese', 30.0);
+    AddonGroup::query()->create(['name' => 'Toppings', 'min_choices' => 1, 'max_choices' => 1, 'status' => 1, 'product_ids' => [(string) $this->rice->id], 'items' => [
+        ['id' => 'c1', 'product_id' => (string) $cheese->id],
+        ['id' => 'c2', 'label' => 'No onion'],
+    ]]);
+
+    $sale = SaleDesk::forWalkIn();
+    $sale->add((string) $this->rice->id);
+    $sale->add((string) $this->rice->id);
+    $rowId = $sale->askedForAddons();
+    $groups = $this->desk->addonPicker($sale, $rowId);
+
+    expect($sale->lines())->toHaveCount(2)
+        ->and($groups[0]['choices'])->toHaveCount(2)
+        ->and($groups[0]['choices'][0])->toMatchArray(['label' => 'Extra cheese', 'price' => 30.0]);
+
+    $picks = $this->desk->toggleAddon($groups, [], $groups[0]['id'], 'c1');
+    expect(fn () => $this->desk->toggleAddon($groups, $picks, $groups[0]['id'], 'c2'))->toThrow(SaleRefused::class, __('till.addon_at_most', ['group' => 'Toppings', 'max' => 1]))
+        ->and(fn () => $this->desk->applyAddons($sale, $rowId, [], null))->toThrow(SaleRefused::class, __('till.addon_at_least', ['group' => 'Toppings', 'min' => 1]));
+
+    $lines = $this->desk->applyAddons($sale, $rowId, $picks, 'Less spicy');
+    $dish = SaleDesk::forWalkIn($lines);
+    $dish->setQuantity($rowId, 2);
+
+    expect($lines)->toHaveCount(3)
+        ->and($lines[1]['kitchen_note'])->toBe('Less spicy')
+        ->and($lines[2])->toMatchArray(['name' => 'Extra cheese', 'parent_row_id' => $rowId])
+        ->and($dish->lines()[2]['quantity'])->toBe(2.0)
+        ->and($this->desk->currentPicks($dish, $rowId, $groups))->toBe(['picks' => [$groups[0]['id'] => ['c1']], 'note' => 'Less spicy']);
+
+    // Kept on the bill with the add-on under its dish.
+    $bill = $this->tables->open((string) $this->table->id, ['lines' => $dish->lines()], null);
+    $saved = Order::query()->find($bill['table']['bill_id'])->orderItem->keyBy('name');
+
+    expect((string) $saved['Extra cheese']->parent_item_id)->toBe((string) $saved['Fried rice']->id)
+        ->and(collect($bill['lines'])->firstWhere('name', 'Extra cheese')['parent_row_id'])->not->toBeNull();
+
+    // The dish goes with its add-ons.
+    $dish->remove($rowId);
+    expect(collect($dish->lines())->pluck('name')->all())->toBe(['Fried rice']);
+});
+
+it('keeps the kitchen stations of this till with a printer each, and test-prints one', function () {
+    KitchenStations::save([], true);
+
+    $this->desk->addStation('Grill');
+    $this->desk->addStation('Bar');
+    expect(fn () => $this->desk->addStation('grill'))->toThrow(SaleRefused::class, __('till.station_name_taken'))
+        ->and(fn () => $this->desk->addStation(' '))->toThrow(SaleRefused::class, __('till.station_name_needed'));
+
+    $this->desk->setStationPrinter(1, 'usb:04b8:0202');
+    $this->desk->toggleStationCategory(1, (string) $this->drinks->id);
+    $this->desk->makeDefaultStation(1);
+    $this->desk->setFallbackToReceipt(false);
+
+    expect($this->desk->stations()[1])->toBe(['name' => 'Bar', 'printer' => 'usb:04b8:0202', 'categories' => [(string) $this->drinks->id], 'default' => true])
+        ->and($this->desk->stations()[0]['default'])->toBeFalse()
+        ->and($this->desk->fallbackToReceipt())->toBeFalse()
+        ->and($this->desk->testPrint(1))->toBeTrue()
+        ->and($this->printer->printed[0]['printer'])->toBe('usb:04b8:0202');
+
+    $this->desk->removeStation(0);
+    expect(array_column($this->desk->stations(), 'name'))->toBe(['Bar']);
+});

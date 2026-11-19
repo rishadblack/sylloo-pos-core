@@ -32,6 +32,9 @@ class ReceiptTransactionData extends JsonResource
             'pay_change_amount' => numberFormat($this->pay_change_amount),
             'net_amount' => numberFormat($this->net_amount),
             'note' => $this->note,
+            // A card or mobile-money payment's reference and the card's last 4 digits, as on the due-collection receipt.
+            'ref' => filled($this->ref) ? (string) $this->ref : null,
+            'card_last4' => filled($this->card_last4) ? (string) $this->card_last4 : null,
             'status' => $this->status,
         ];
     }

@@ -5,10 +5,13 @@ use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Rishadblack\SyllooPosCore\Facades\Settings;
+use Rishadblack\SyllooPosCore\Models\DiningTable;
 use Rishadblack\SyllooPosCore\Models\PaymentMethod;
 use Rishadblack\SyllooPosCore\Models\Product;
+use Rishadblack\SyllooPosCore\Models\Setting;
 use Rishadblack\SyllooPosCore\Models\Vat;
 use Rishadblack\SyllooPosCore\Services\ProductSearchIndex;
+use Rishadblack\SyllooPosCore\Services\TerminalProfile;
 use Rishadblack\SyllooPosCore\Tests\TestCase;
 
 pest()->extend(TestCase::class)->in('Unit', 'Feature');
@@ -78,4 +81,20 @@ function readyTill(): void
 
     tillCash();
     Settings::set('desktop_pos_id', '42');
+}
+
+/**
+ * A restaurant's till (the terminal profile's switch), with the business's service charge in percent.
+ */
+function restaurantOn(float $serviceChargePercent = 0): void
+{
+    Setting::put(TerminalProfile::SETTING, json_encode(['features' => ['restaurant' => true, 'service_charge_percent' => $serviceChargePercent]]));
+}
+
+/**
+ * A table this till serves, as a pull from the ERP leaves it.
+ */
+function diningTable(string $name, string $area = 'Hall', int $sort = 0): DiningTable
+{
+    return DiningTable::query()->create(['name' => $name, 'area' => $area, 'seats' => 4, 'sort' => $sort, 'status' => 1]);
 }

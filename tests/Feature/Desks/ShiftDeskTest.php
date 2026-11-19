@@ -110,6 +110,24 @@ it('takes cash out only with the drawer right', function () {
     expect($this->desk->summary($shift)['expected_cash'])->toBe(700.0);
 });
 
+it('takes cash out with a manager\'s approval, checked before the manager is asked', function () {
+    $this->desk->open((string) $this->cashier->id, '1000');
+    $cashierId = (string) $this->cashier->id;
+
+    expect($this->desk->cashOutNeedsApproval($cashierId))->toBeTrue()
+        ->and($this->desk->checkMove($cashierId, CashMovement::OUT, '১২৫.৫', 'Tea'))->toBe(125.5)
+        ->and(fn () => $this->desk->checkMove($cashierId, CashMovement::OUT, '0', 'Tea'))->toThrow(ShiftRefused::class, __('shift.amount_more_than_zero'))
+        ->and(fn () => $this->desk->checkMove($cashierId, CashMovement::OUT, '50', ''))->toThrow(ShiftRefused::class, __('shift.reason_required'));
+
+    $movement = $this->desk->moveCash($cashierId, CashMovement::OUT, '125.5', 'Tea', approvedBy: 'mgr-1');
+
+    expect($movement->approved_by)->toBe('mgr-1')
+        ->and((float) $movement->amount)->toBe(125.5);
+
+    cashierWith($this->cashier, ['drawer']);
+    expect($this->desk->cashOutNeedsApproval($cashierId))->toBeFalse();
+});
+
 it('shows the close live: expected, short or over, the handover and the cash that stays', function () {
     $shift = $this->desk->open((string) $this->cashier->id, '1000');
 

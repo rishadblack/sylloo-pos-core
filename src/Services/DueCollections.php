@@ -53,12 +53,16 @@ class DueCollections
     /**
      * Save a collection and queue it for the office.
      *
+     * `$by` names the cashier who takes it on a till without a web session (the phone); the signed-in user otherwise.
+     *
      * @param  list<array{payment_method_id: string, amount: float|int|string, ref?: ?string, card_last4?: ?string}>  $payments
      *
      * @throws InvalidArgumentException when the collection can not be taken (no payment, an unknown method, a closed shift)
      */
-    public function collect(Contact $contact, array $payments, Shift $shift, ?string $note = null): Order
+    public function collect(Contact $contact, array $payments, Shift $shift, ?string $note = null, ?string $by = null): Order
     {
+        $by = blank($by) ? Auth::id() : $by;
+
         $payments = array_values(array_filter($payments, fn (array $payment) => round((float) ($payment['amount'] ?? 0), 2) > 0));
 
         if ($payments === [] || count($payments) > self::MAX_PAYMENTS || ! $shift->isOpen() || $contact->is_walk_in) {
@@ -73,7 +77,7 @@ class DueCollections
 
         $total = round(array_sum(array_map(fn (array $payment) => round((float) $payment['amount'], 2), $payments)), 2);
 
-        $order = DB::transaction(function () use ($contact, $payments, $shift, $note, $total) {
+        $order = DB::transaction(function () use ($contact, $payments, $shift, $note, $total, $by) {
             $order = new Order;
             $order->forceFill([
                 'type' => self::TYPE,
@@ -91,8 +95,8 @@ class DueCollections
                 'delivery_status' => 1,
                 'shift_id' => $shift->id,
                 'note' => filled($note) ? mb_substr(trim((string) $note), 0, 500) : null,
-                'created_by' => Auth::id(),
-                'updated_by' => Auth::id(),
+                'created_by' => $by,
+                'updated_by' => $by,
             ])->save();
 
             foreach ($payments as $payment) {
@@ -112,15 +116,15 @@ class DueCollections
                     'card_last4' => preg_match('/^\d{4}$/', (string) ($payment['card_last4'] ?? '')) ? (string) $payment['card_last4'] : null,
                     'status' => 1,
                     'store_credit' => false,
-                    'created_by' => Auth::id(),
-                    'updated_by' => Auth::id(),
+                    'created_by' => $by,
+                    'updated_by' => $by,
                 ]);
             }
 
             return $order;
         });
 
-        AuditTrail::record('due_collected', ['amount' => $total, 'payments' => count($payments)], orderCode: $order->code);
+        AuditTrail::record('due_collected', ['amount' => $total, 'payments' => count($payments)], orderCode: $order->code, userId: blank($by) ? null : (string) $by);
 
         PushErpJob::dispatch();
 

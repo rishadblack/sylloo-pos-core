@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Queue;
 use Rishadblack\SyllooPosCore\Facades\Settings;
 use Rishadblack\SyllooPosCore\Jobs\PullStart;
+use Rishadblack\SyllooPosCore\Jobs\PullTerminalProfile;
 use Rishadblack\SyllooPosCore\Jobs\PushErpJob;
 use Rishadblack\SyllooPosCore\Services\ErpCommandOutcome;
 use Rishadblack\SyllooPosCore\Services\ErpCommands;
@@ -49,6 +50,13 @@ it('pulls and pushes on sync, and gathers stock changes into one pull', function
     $this->commands->run($stock);
 
     Queue::assertPushed(PullStart::class, 1);
+});
+
+it('pulls the terminal profile when the ERP says the receipt design changed', function () {
+    expect(ErpCommands::shouldRun(['action' => 'refresh_profile']))->toBeTrue()
+        ->and($this->commands->run(['action' => 'refresh_profile'])->do)->toBe(ErpCommandOutcome::NOTHING);
+
+    Queue::assertPushed(PullTerminalProfile::class);
 });
 
 it('locks at once and says to show the state screen', function () {

@@ -12,12 +12,11 @@ use Rishadblack\SyllooPosCore\Models\User;
 use Rishadblack\SyllooPosCore\Services\LocalBackup;
 use Rishadblack\SyllooPosCore\Services\OrderRetention;
 use Rishadblack\SyllooPosCore\Services\ReceiptPrintService;
-use Rishadblack\SyllooPosCore\Services\SettingsTransfer;
 
 /*
- * The Settings desk (plain values, every till): who may change the settings, the lock time and kept days, the receipt
- * and its preview, the settings copied out to a file and in from one, the database copies and the daily work, and the
- * unsent sales export and support file.
+ * The Settings desk (plain values, every till): who may change the settings, the lock time and kept days, the ERP's
+ * receipt (read-only) and its preview, the database copies and the daily work, and the unsent sales export and support
+ * file.
  */
 
 beforeEach(function () {
@@ -69,70 +68,27 @@ it('keeps the lock time and kept days within the PC\'s limits', function () {
         ->and(fn () => $this->desk->setKeptDays(-1))->toThrow(SettingsRefused::class, __('till.settings_kept_range', ['max' => 3650]));
 });
 
-it('changes the receipt and shows it as a page and as lines of text', function () {
-    $this->desk->chooseReceipt('layout', 'compact');
-    $this->desk->chooseReceipt('font_size', 'large');
-    $this->desk->switchReceipt('show_cashier', false);
-    $this->desk->setReceiptTexts('  Thank you for shopping  ', ' ');
+it('shows the ERP\'s receipt read-only, as a page and as lines of text', function () {
+    expect($this->desk->receipt())->toMatchArray(['layout' => 'standard', 'font_size' => 'normal', 'header_text' => null, 'from_erp' => false]);
 
-    expect($this->desk->receipt())->toMatchArray(['layout' => 'compact', 'font_size' => 'large', 'header_text' => 'Thank you for shopping', 'footer_text' => null])
+    tillProfile(['receipt' => ['version' => 'v1', 'options' => [
+        'layout' => 'compact', 'font_size' => 'large', 'show_served_by' => 'hide', 'header_text' => '  Mushak 6.3  ', 'footer_note' => 'Come again',
+    ]]]);
+
+    expect($this->desk->receipt())->toMatchArray(['layout' => 'compact', 'font_size' => 'large', 'header_text' => 'Mushak 6.3', 'footer_text' => 'Come again', 'from_erp' => true])
         ->and($this->desk->receipt()['switches']['show_cashier'])->toBeFalse()
         ->and($this->desk->layouts())->toHaveKeys(['standard', 'compact', 'detailed'])
-        ->and(array_merge(...array_values($this->desk->switchGroups())))->toHaveCount(count(ReceiptPrintService::switchKeys()));
-
-    expect(fn () => $this->desk->chooseReceipt('layout', 'fancy'))->toThrow(SettingsRefused::class, __('till.settings_unknown_choice'))
-        ->and(fn () => $this->desk->switchReceipt('show_secrets', true))->toThrow(SettingsRefused::class)
-        ->and(fn () => $this->desk->setReceiptTexts(str_repeat('a', 101), null))->toThrow(SettingsRefused::class, __('till.settings_header_long', ['max' => 100]));
+        ->and(array_merge(...array_values($this->desk->switchGroups())))->toHaveCount(count(ReceiptPrintService::switchKeys()))
+        ->and(method_exists($this->desk, 'chooseReceipt'))->toBeFalse()
+        ->and(method_exists($this->desk, 'importSettings'))->toBeFalse();
 
     $lines = $this->desk->previewLines();
 
     expect($this->desk->previewHtml())->toContain('Premium Green Tea')
-        ->and(implode("\n", $lines))->toContain('Thank you for shopping')
+        ->and(implode("\n", $lines))->toContain('Mushak 6.3')
+        ->and(implode("\n", $lines))->toContain('Come again')
         ->and(implode("\n", $lines))->toContain('Premium Green Tea')
         ->and(implode("\n", $lines))->not->toContain('<');
-});
-
-it('copies the settings out to a file and in on another till, with what it changes', function () {
-    $this->desk->chooseReceipt('layout', 'detailed');
-    $this->desk->setKeptDays(45);
-    Setting::put('receipt_printer', 'bt:AA:BB:CC:DD:EE:FF');
-
-    $path = $this->desk->exportSettings($this->folder);
-    $json = File::get($path);
-
-    expect(basename($path))->toBe('sylloo-pos-settings-'.now()->format('Y-m-d').'.json')
-        ->and(json_decode($json, true)['format'])->toBe(SettingsTransfer::FORMAT)
-        ->and(array_column($this->desk->settingsFiles([$this->folder, $this->folder.'/missing']), 'name'))->toBe([basename($path)]);
-
-    // The other till: other values, then the file.
-    $this->desk->chooseReceipt('layout', 'standard');
-    $this->desk->setKeptDays(90);
-    Setting::put('receipt_printer', 'net:192.168.1.50:9100');
-
-    $file = json_decode($json, true);
-    $file['receipt']['future_switch'] = true;
-    $read = $this->desk->readImport(json_encode($file));
-
-    expect(collect($read['changes'])->pluck('to', 'path')->all())->toBe(['receipt.layout' => 'detailed', 'terminal.order_retention_days' => 45])
-        ->and($read['notes'])->toBe([
-            __('till.settings_file_unknown', ['names' => 'receipt.future_switch']),
-            __('till.settings_file_printer_kept'),
-        ]);
-
-    expect($this->desk->importSettings($json))->toBe(2)
-        ->and($this->desk->receipt()['layout'])->toBe('detailed')
-        ->and($this->desk->general()['kept_days'])->toBe(45)
-        ->and(Setting::valueOf('receipt_printer'))->toBe('net:192.168.1.50:9100');
-});
-
-it('refuses a file that is not a settings file, from a newer till, or with values not allowed', function () {
-    expect(fn () => $this->desk->readImport('{"hello": 1}'))->toThrow(SettingsRefused::class, __('till.settings_file_wrong'))
-        ->and(fn () => $this->desk->readImport('not json'))->toThrow(SettingsRefused::class, __('till.settings_file_wrong'))
-        ->and(fn () => $this->desk->readImport(json_encode(['format' => SettingsTransfer::FORMAT, 'format_version' => 99])))->toThrow(SettingsRefused::class, __('till.settings_file_newer'))
-        ->and(fn () => $this->desk->importSettings(json_encode(['format' => SettingsTransfer::FORMAT, 'format_version' => 1, 'receipt' => ['layout' => 'fancy']])))
-        ->toThrow(SettingsRefused::class, __('till.settings_file_bad', ['names' => 'receipt.layout']));
-
-    expect($this->desk->receipt()['layout'])->toBe('standard');
 });
 
 it('copies the database now, into the folder chosen, and refuses a folder it can not use', function () {

@@ -6,13 +6,11 @@ use Rishadblack\SyllooPosCore\Desks\SaleRefused;
 use Rishadblack\SyllooPosCore\Models\AuditLog;
 use Rishadblack\SyllooPosCore\Models\OrderItem;
 use Rishadblack\SyllooPosCore\Models\Product;
-use Rishadblack\SyllooPosCore\Models\Setting;
 use Rishadblack\SyllooPosCore\Models\StockLevel;
 use Rishadblack\SyllooPosCore\Models\Unit;
 use Rishadblack\SyllooPosCore\Models\VariantTemplate;
 use Rishadblack\SyllooPosCore\Models\VariantTemplateItem;
 use Rishadblack\SyllooPosCore\Models\Vat;
-use Rishadblack\SyllooPosCore\Support\ScaleBarcode;
 
 /*
  * The cart extras of the sale desk (T4.2), WithTerminalItems' rules: variants, scale labels, units chosen by hand,
@@ -100,7 +98,7 @@ describe('scale labels', function () {
     });
 
     it('adds the weighed item, each weighing on its own line, and a tap on a line of its own too', function () {
-        Setting::put(ScaleBarcode::PREFIXES, '21,22');
+        tillProfile(['scale_barcode' => ['prefixes' => '21,22', 'kind' => 'weight', 'item_digits' => 5, 'decimals' => 3]]);
         $desk = SaleDesk::forWalkIn();
 
         expect($desk->addScanned(scaleEan13('210012301250')))->toBeNull()
@@ -112,9 +110,7 @@ describe('scale labels', function () {
     });
 
     it('adds the quantity a price label buys', function () {
-        Setting::put(ScaleBarcode::PREFIXES, '23');
-        Setting::put(ScaleBarcode::KIND, 'price');
-        Setting::put(ScaleBarcode::DECIMALS, 2);
+        tillProfile(['scale_barcode' => ['prefixes' => '23', 'kind' => 'price', 'item_digits' => 5, 'decimals' => 2]]);
         $desk = SaleDesk::forWalkIn();
 
         expect($desk->addScanned(scaleEan13('230012305000')))->toBeNull()
@@ -122,7 +118,7 @@ describe('scale labels', function () {
     });
 
     it('says which item code a label names when no product has it', function () {
-        Setting::put(ScaleBarcode::PREFIXES, '21');
+        tillProfile(['scale_barcode' => ['prefixes' => ['21']]]);
         $code = scaleEan13('210099901250');
 
         expect(SaleDesk::forWalkIn()->addScanned($code))->toBe("Scale label {$code}: no product has the code 00999.");

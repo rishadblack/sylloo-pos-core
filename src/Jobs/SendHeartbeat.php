@@ -196,8 +196,10 @@ class SendHeartbeat implements ShouldBeUnique, ShouldQueue
             RegisterSync::dispatch();
         }
 
-        // The ERP's business or outlet details changed since this terminal's copy (TerminalProfile).
-        if (app(TerminalProfile::class)->isOlderThan($response->json('data.profile_updated_at'))) {
+        // The ERP's business or outlet details, or its receipt design, changed since this terminal's copy (TerminalProfile).
+        $profile = app(TerminalProfile::class);
+
+        if ($profile->isOlderThan($response->json('data.profile_updated_at')) || $profile->receiptVersionDiffers($response->json('data.receipt_version'))) {
             PullTerminalProfile::dispatch();
         }
 

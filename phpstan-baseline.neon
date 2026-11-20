@@ -1501,12 +1501,6 @@ parameters:
 			path: src/Models/Setting.php
 
 		-
-			message: '#^PHPDoc tag @var for constant Rishadblack\\SyllooPosCore\\Models\\Setting\:\:GENERAL_DEFAULTS with type array\<string, string\|null\> is not subtype of value array\{timezone\: ''Asia/Dhaka'', order_retention_days\: 90, backup_folder\: null, idle_lock_minutes\: 10, cash_drawer\: ''off'', scale_barcode_prefixes\: '''', scale_barcode_kind\: ''weight'', scale_barcode_item_digits\: 5, \.\.\.\}\.$#'
-			identifier: classConstant.phpDocType
-			count: 1
-			path: src/Models/Setting.php
-
-		-
 			message: '#^Method Rishadblack\\SyllooPosCore\\Models\\Shift\:\:cashMovements\(\) return type with generic class Illuminate\\Database\\Eloquent\\Relations\\HasMany does not specify its types\: TRelatedModel, TDeclaringModel$#'
 			identifier: missingType.generics
 			count: 1
@@ -3371,18 +3365,6 @@ parameters:
 			identifier: nullsafe.neverNull
 			count: 1
 			path: src/Support/KitchenStations.php
-
-		-
-			message: '#^Offset ''features'' on array\{updated_at\: string\|null, business\: array\<string, string\|null\>, outlet\: array\<string, mixed\>, logo\: array\{url\: string\|null, path\?\: string\|null\}, fetched_at\?\: string\}\|null on left side of \?\? does not exist\.$#'
-			identifier: nullCoalesce.offset
-			count: 2
-			path: src/Support/RestaurantMode.php
-
-		-
-			message: '#^Strict comparison using \=\=\= between false and true will always evaluate to false\.$#'
-			identifier: identical.alwaysFalse
-			count: 1
-			path: src/Support/RestaurantMode.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'

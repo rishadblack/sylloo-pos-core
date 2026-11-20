@@ -1,0 +1,710 @@
+{
+    "settings": [
+        {
+            "id": "title",
+            "label": "Title",
+            "type": "text",
+            "default": "Receipt",
+            "options": null,
+            "info": null,
+            "position": "Header"
+        },
+        {
+            "id": "layout",
+            "label": "Layout",
+            "type": "select",
+            "default": "standard",
+            "options": [
+                {
+                    "label": "Standard",
+                    "value": "standard"
+                },
+                {
+                    "label": "Compact",
+                    "value": "compact"
+                },
+                {
+                    "label": "Detailed",
+                    "value": "detailed"
+                }
+            ],
+            "info": "Compact: no logo, one line per item. Detailed: item code, unit, VAT, serial numbers and warranty under each item.",
+            "position": "Layout"
+        },
+        {
+            "id": "font_size",
+            "label": "Text size",
+            "type": "select",
+            "default": "normal",
+            "options": [
+                {
+                    "label": "Normal",
+                    "value": "normal"
+                },
+                {
+                    "label": "Large",
+                    "value": "large"
+                }
+            ],
+            "info": "Large prints every text a fifth bigger, easier to read.",
+            "position": "Layout"
+        },
+        {
+            "id": "show_logo",
+            "label": "Logo",
+            "type": "select",
+            "default": "show",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": null,
+            "position": "Header"
+        },
+        {
+            "id": "show_slogan",
+            "label": "Slogan",
+            "type": "select",
+            "default": "hide",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": null,
+            "position": "Header"
+        },
+        {
+            "id": "show_shop_address",
+            "label": "Address",
+            "type": "select",
+            "default": "show",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": null,
+            "position": "Header"
+        },
+        {
+            "id": "show_shop_mobile",
+            "label": "Mobile",
+            "type": "select",
+            "default": "show",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": null,
+            "position": "Header"
+        },
+        {
+            "id": "show_shop_email",
+            "label": "Email",
+            "type": "select",
+            "default": "hide",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": null,
+            "position": "Header"
+        },
+        {
+            "id": "show_shop_website",
+            "label": "Website",
+            "type": "select",
+            "default": "show",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": "From the business settings. Shown when you have filled it in.",
+            "position": "Header"
+        },
+        {
+            "id": "show_shop_vat",
+            "label": "VAT number",
+            "type": "select",
+            "default": "show",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": "From the business settings. Shown when you have filled it in.",
+            "position": "Header"
+        },
+        {
+            "id": "header_note",
+            "label": "Line under the address",
+            "type": "text",
+            "default": "",
+            "options": null,
+            "info": "For example opening hours.",
+            "position": "Header"
+        },
+        {
+            "id": "header_text",
+            "label": "Line above the title",
+            "type": "text",
+            "default": "",
+            "options": null,
+            "info": "Printed in bold above the title, for example Mushak 6.3.",
+            "position": "Header"
+        },
+        {
+            "id": "reprint_mark",
+            "label": "REPRINT mark",
+            "type": "select",
+            "default": "show",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": "Prints REPRINT on a copy: a receipt printed again on a till, or a till sale printed here.",
+            "position": "Header"
+        },
+        {
+            "id": "show_outlet",
+            "label": "Outlet",
+            "type": "select",
+            "default": "hide",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": null,
+            "position": "Details"
+        },
+        {
+            "id": "show_served_by",
+            "label": "Served by",
+            "type": "select",
+            "default": "show",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": null,
+            "position": "Details"
+        },
+        {
+            "id": "show_customer",
+            "label": "Customer",
+            "type": "select",
+            "default": "show",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": null,
+            "position": "Details"
+        },
+        {
+            "id": "show_customer_mobile",
+            "label": "Customer mobile",
+            "type": "select",
+            "default": "hide",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": null,
+            "position": "Details"
+        },
+        {
+            "id": "show_item_discount",
+            "label": "Discount on each item",
+            "type": "select",
+            "default": "show",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": null,
+            "position": "Details"
+        },
+        {
+            "id": "show_item_code",
+            "label": "Item code",
+            "type": "select",
+            "default": "hide",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": "The item code under its name. The Detailed layout always shows it.",
+            "position": "Details"
+        },
+        {
+            "id": "show_item_unit",
+            "label": "Unit after the price",
+            "type": "select",
+            "default": "show",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": "For example \"/ kg\". The Detailed layout always shows it.",
+            "position": "Details"
+        },
+        {
+            "id": "show_item_vat",
+            "label": "VAT on each item",
+            "type": "select",
+            "default": "hide",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": "The VAT of each item under it. The Detailed layout always shows it.",
+            "position": "Details"
+        },
+        {
+            "id": "show_serials",
+            "label": "Serial numbers",
+            "type": "select",
+            "default": "show",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": "The serial numbers sold on each item. The Detailed layout always shows them.",
+            "position": "Details"
+        },
+        {
+            "id": "show_warranty",
+            "label": "Warranty end",
+            "type": "select",
+            "default": "show",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": "When the warranty of the sold serial numbers ends, under them.",
+            "position": "Details"
+        },
+        {
+            "id": "show_amount_in_words",
+            "label": "Amount in words",
+            "type": "select",
+            "default": "hide",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": null,
+            "position": "Totals"
+        },
+        {
+            "id": "show_total_subtotal",
+            "label": "Subtotal",
+            "type": "select",
+            "default": "show",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": null,
+            "position": "Totals"
+        },
+        {
+            "id": "show_total_vat",
+            "label": "VAT",
+            "type": "select",
+            "default": "show",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": null,
+            "position": "Totals"
+        },
+        {
+            "id": "show_total_discount",
+            "label": "Discount",
+            "type": "select",
+            "default": "show",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": null,
+            "position": "Totals"
+        },
+        {
+            "id": "show_total_charges",
+            "label": "Charges",
+            "type": "select",
+            "default": "show",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": null,
+            "position": "Totals"
+        },
+        {
+            "id": "show_total_rounding",
+            "label": "Rounding",
+            "type": "select",
+            "default": "show",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": null,
+            "position": "Totals"
+        },
+        {
+            "id": "show_total_due",
+            "label": "Due",
+            "type": "select",
+            "default": "show",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": null,
+            "position": "Totals"
+        },
+        {
+            "id": "show_barcode",
+            "label": "Barcode",
+            "type": "select",
+            "default": "show",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": null,
+            "position": "Footer"
+        },
+        {
+            "id": "show_note",
+            "label": "Sale note",
+            "type": "select",
+            "default": "show",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": "The note typed on the sale, when it has one.",
+            "position": "Footer"
+        },
+        {
+            "id": "footer_note",
+            "label": "Footer note",
+            "type": "textarea",
+            "default": "Thank you for shopping with us!",
+            "options": null,
+            "info": null,
+            "position": "Footer"
+        },
+        {
+            "id": "show_print_time",
+            "label": "Print date and time",
+            "type": "select",
+            "default": "hide",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": null,
+            "position": "Footer"
+        },
+        {
+            "id": "label_no",
+            "label": "No.",
+            "type": "text",
+            "default": "No.",
+            "options": null,
+            "info": null,
+            "position": "Wording"
+        },
+        {
+            "id": "label_date",
+            "label": "Date",
+            "type": "text",
+            "default": "Date",
+            "options": null,
+            "info": null,
+            "position": "Wording"
+        },
+        {
+            "id": "label_outlet",
+            "label": "Outlet",
+            "type": "text",
+            "default": "Outlet",
+            "options": null,
+            "info": null,
+            "position": "Wording"
+        },
+        {
+            "id": "label_served_by",
+            "label": "Served by",
+            "type": "text",
+            "default": "Served by",
+            "options": null,
+            "info": null,
+            "position": "Wording"
+        },
+        {
+            "id": "label_customer",
+            "label": "Customer",
+            "type": "text",
+            "default": "Customer",
+            "options": null,
+            "info": null,
+            "position": "Wording"
+        },
+        {
+            "id": "label_mobile",
+            "label": "Mobile",
+            "type": "text",
+            "default": "Mobile",
+            "options": null,
+            "info": null,
+            "position": "Wording"
+        },
+        {
+            "id": "label_shop_vat",
+            "label": "VAT No.",
+            "type": "text",
+            "default": "VAT No.",
+            "options": null,
+            "info": null,
+            "position": "Wording"
+        },
+        {
+            "id": "label_total_subtotal",
+            "label": "Subtotal",
+            "type": "text",
+            "default": "Subtotal",
+            "options": null,
+            "info": null,
+            "position": "Wording"
+        },
+        {
+            "id": "label_total_vat",
+            "label": "VAT",
+            "type": "text",
+            "default": "VAT",
+            "options": null,
+            "info": null,
+            "position": "Wording"
+        },
+        {
+            "id": "label_total_discount",
+            "label": "Discount",
+            "type": "text",
+            "default": "Discount",
+            "options": null,
+            "info": null,
+            "position": "Wording"
+        },
+        {
+            "id": "label_total_charges",
+            "label": "Charges",
+            "type": "text",
+            "default": "Charges",
+            "options": null,
+            "info": null,
+            "position": "Wording"
+        },
+        {
+            "id": "label_total_rounding",
+            "label": "Rounding",
+            "type": "text",
+            "default": "Rounding",
+            "options": null,
+            "info": null,
+            "position": "Wording"
+        },
+        {
+            "id": "label_total_due",
+            "label": "Due",
+            "type": "text",
+            "default": "Due",
+            "options": null,
+            "info": null,
+            "position": "Wording"
+        },
+        {
+            "id": "label_total",
+            "label": "Total",
+            "type": "text",
+            "default": "Total",
+            "options": null,
+            "info": null,
+            "position": "Wording"
+        }
+    ]
+}

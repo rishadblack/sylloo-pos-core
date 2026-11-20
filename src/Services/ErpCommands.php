@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Cache;
 use Rishadblack\SyllooPosCore\Facades\QueueWorker;
 use Rishadblack\SyllooPosCore\Facades\Settings;
 use Rishadblack\SyllooPosCore\Jobs\PullStart;
+use Rishadblack\SyllooPosCore\Jobs\PullTerminalProfile;
 use Rishadblack\SyllooPosCore\Jobs\PushErpJob;
 use Rishadblack\SyllooPosCore\Jobs\RefreshRemoteConfig;
 use Rishadblack\SyllooPosCore\Support\TillQueues;
@@ -25,7 +26,7 @@ class ErpCommands
      */
     public const COMMANDS = [
         'sync', 'pull', 'push', 'force_push', 'force_pull', 'notification', 'check_update', 'queue_worker_up',
-        'queue_worker_down', 'restart', 'close', 'release', 'lock', 'unlock', 'logout', 'refresh_config', 'device_test',
+        'queue_worker_down', 'restart', 'close', 'release', 'lock', 'unlock', 'logout', 'refresh_config', 'refresh_profile', 'device_test',
     ];
 
     /**
@@ -209,6 +210,13 @@ class ErpCommands
 
             case 'refresh_config':
                 RefreshRemoteConfig::dispatch();
+
+                return ErpCommandOutcome::nothing();
+
+            case 'refresh_profile':
+                // The receipt design (or another terminal-profile setting) changed in the ERP (receipt-design.md).
+                QueueWorker::up($default);
+                PullTerminalProfile::dispatch();
 
                 return ErpCommandOutcome::nothing();
 

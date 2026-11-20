@@ -1,12 +1,14 @@
 {{--
     The receipt of old dues a customer paid without a sale (DueCollections, ReceiptPrintService::render), in the style
-    of the X/Z report: the shop, the customer, each payment and what they owe now. Every value is escaped.
+    of the X/Z report: the shop, the customer, each payment and what they owe now. Every value is escaped. It uses the
+    sale receipt's design: its words (`label_*`), header note, customer mobile, cashier and print time.
 --}}
 @php
     $narrow = $paperWidth === 58;
     $content = $narrow ? 48 : 72;
     $fontSize = $narrow ? 10 : 11.5;
     $money = fn ($value) => numberFormat($value, true);
+    $word = fn (string $key, string $own): string => filled($options[$key] ?? null) ? (string) $options[$key] : $own;
 @endphp
 <!DOCTYPE html>
 <html lang="en">
@@ -56,6 +58,9 @@
         @if (($options['show_contact'] ?? false) && filled($shop['mobile'] ?? $shop['phone'] ?? null))
             <div class="muted">Tel: {{ $shop['mobile'] ?? $shop['phone'] }}</div>
         @endif
+        @if (filled($options['header_note'] ?? null))
+            <div class="muted">{{ $options['header_note'] }}</div>
+        @endif
         <div class="title">Payment received</div>
         @if ($reprint)
             <div class="muted">Copy</div>
@@ -63,14 +68,14 @@
     </div>
 
     <table>
-        <tr><td>Receipt no.</td><td>{{ $order->code }}</td></tr>
-        <tr><td>Date</td><td>{{ $order->order_date?->format('d M Y h:i A') }}</td></tr>
-        <tr><td>Customer</td><td>{{ $order->contact?->name }}</td></tr>
-        @if (filled($order->contact?->mobile))
-            <tr><td>Mobile</td><td>{{ $order->contact->mobile }}</td></tr>
+        <tr><td>{{ $word('label_no', 'Receipt no.') }}</td><td>{{ $order->code }}</td></tr>
+        <tr><td>{{ $word('label_date', 'Date') }}</td><td>{{ $order->order_date?->format('d M Y h:i A') }}</td></tr>
+        <tr><td>{{ $word('label_customer', 'Customer') }}</td><td>{{ $order->contact?->name }}</td></tr>
+        @if (($options['show_customer_mobile'] ?? false) && filled($order->contact?->mobile))
+            <tr><td>{{ $word('label_mobile', 'Mobile') }}</td><td>{{ $order->contact->mobile }}</td></tr>
         @endif
-        @if (filled($order->creator?->name))
-            <tr><td>Cashier</td><td>{{ $order->creator->name }}</td></tr>
+        @if (($options['show_cashier'] ?? true) && filled($order->creator?->name))
+            <tr><td>{{ $word('label_served_by', 'Cashier') }}</td><td>{{ $order->creator->name }}</td></tr>
         @endif
     </table>
 
@@ -102,6 +107,9 @@
         @foreach ($footerLines as $line)
             <div class="center muted">{{ $line }}</div>
         @endforeach
+    @endif
+    @if ($options['show_print_time'] ?? false)
+        <div class="center muted print-time">Printed {{ now()->format('d M Y h:i A') }}</div>
     @endif
 </body>
 </html>

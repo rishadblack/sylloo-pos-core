@@ -27,7 +27,7 @@ class TerminalProfile
     /**
      * The stored profile, or null before the first one arrived.
      *
-     * @return array{updated_at: ?string, business: array<string, ?string>, outlet: array<string, mixed>, logo: array{url: ?string, path?: ?string}, fetched_at?: string}|null
+     * @return array{updated_at: ?string, business: array<string, ?string>, outlet: array<string, mixed>, logo: array{url: ?string, path?: ?string}, fetched_at?: string, branding?: mixed, features?: mixed, receipt?: mixed, scale_barcode?: mixed}|null
      */
     public function current(): ?array
     {
@@ -81,7 +81,8 @@ class TerminalProfile
     }
 
     /**
-     * Keep a profile from the ERP: its logo downloaded for printing offline, and the outlet's time zone used.
+     * Keep a profile from the ERP: its logo downloaded for printing offline, and the outlet's time zone used. The whole
+     * profile is kept as sent, with its `receipt` design and `scale_barcode` rules (read where they are used).
      *
      * @param  array<string, mixed>  $profile
      */
@@ -89,6 +90,7 @@ class TerminalProfile
     {
         $logoUrl = is_string($profile['logo']['url'] ?? null) ? $profile['logo']['url'] : null;
         $profile['logo'] = ['url' => $logoUrl, 'path' => $logoUrl ? $this->images->cache($logoUrl) : null];
+        $profile['branding'] = $this->brandingFrom($profile['branding'] ?? null);
         $profile['fetched_at'] = now()->toIso8601String();
         $wasRestaurant = RestaurantMode::isOn();
 
@@ -107,9 +109,50 @@ class TerminalProfile
     }
 
     /**
+     * The client's own brand (ERP `branding`, ../sylloo-erp-docs/erp/client-branding.md): the brand colour and its text
+     * colour, the partner who brought the business in (name and local copy of the logo) and Powered by Sylloo, which is
+     * always on. Sylloo's look (no colour, no partner) before the first profile or from an older ERP.
+     *
+     * @return array{color: ?string, on_color: ?string, partner: array{name: string, logo_path: ?string}|null, powered_by: bool}
+     */
+    public function branding(): array
+    {
+        return $this->brandingFrom($this->current()['branding'] ?? null, download: false);
+    }
+
+    /**
+     * The branding as kept: a colour only as `#RRGGBB`, the partner's logo downloaded (ImageCache: https, Sylloo hosts).
+     *
+     * @return array{color: ?string, on_color: ?string, partner: array{name: string, logo_path: ?string}|null, powered_by: bool}
+     */
+    protected function brandingFrom(mixed $branding, bool $download = true): array
+    {
+        $branding = is_array($branding) ? $branding : [];
+        $color = $this->hexColor($branding['color'] ?? null);
+        $partner = is_array($branding['partner'] ?? null) && filled($branding['partner']['name'] ?? null) ? $branding['partner'] : null;
+        $logoUrl = is_string($partner['logo_url'] ?? null) ? $partner['logo_url'] : null;
+
+        return [
+            'color' => $color,
+            'on_color' => $color ? ($this->hexColor($branding['on_color'] ?? null) ?? '#FFFFFF') : null,
+            'partner' => $partner ? [
+                'name' => (string) $partner['name'],
+                'logo_url' => $logoUrl,
+                'logo_path' => $download ? ($logoUrl ? $this->images->cache($logoUrl) : null) : ($partner['logo_path'] ?? null),
+            ] : null,
+            'powered_by' => true,
+        ];
+    }
+
+    protected function hexColor(mixed $value): ?string
+    {
+        return is_string($value) && preg_match('/^#[0-9A-Fa-f]{6}$/', $value) === 1 ? strtoupper($value) : null;
+    }
+
+    /**
      * The store details a receipt prints, from the profile; empty values before the first profile.
      *
-     * @return array{name: ?string, outlet_name: ?string, sologan: ?string, address: ?string, mobile: ?string, phone: ?string, email: ?string, website_address: ?string, vat_reg_no: ?string, logo: ?string}
+     * @return array{name: ?string, outlet_name: ?string, sologan: ?string, address: ?string, mobile: ?string, phone: ?string, email: ?string, website_address: ?string, vat_reg_no: ?string, logo: ?string, partner_name: ?string}
      */
     public function storeDetails(): array
     {
@@ -131,7 +174,47 @@ class TerminalProfile
             'vat_reg_no' => $business['vat_reg_no'] ?? null,
             // The local copy on the public disk (ReceiptPrintService::printableLogo() inlines it).
             'logo' => is_string($logoPath) && $logoPath !== '' ? $logoPath : null,
+            // The partner who brought the business in, next to Powered by Sylloo on the last line (client-branding.md).
+            'partner_name' => $this->branding()['partner']['name'] ?? null,
         ];
+    }
+
+    /**
+     * The ERP's receipt design (`receipt: {version, options, return_options?, kitchen_options?}`, ReceiptDesign), kept
+     * whole as sent, or null before one arrived or from an older ERP.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function receipt(): ?array
+    {
+        $receipt = $this->current()['receipt'] ?? null;
+
+        return is_array($receipt) ? $receipt : null;
+    }
+
+    /**
+     * Whether the heartbeat's `receipt_version` names another design than the stored one (the design is pulled again).
+     * An ERP that sends none never asks for a pull.
+     */
+    public function receiptVersionDiffers(mixed $remoteVersion): bool
+    {
+        if (! is_scalar($remoteVersion) || (string) $remoteVersion === '') {
+            return false;
+        }
+
+        return (string) $remoteVersion !== (string) ($this->receipt()['version'] ?? '');
+    }
+
+    /**
+     * The ERP's scale-barcode rules (`scale_barcode`, ScaleBarcode), or null when it sent none.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function scaleBarcode(): ?array
+    {
+        $rules = $this->current()['scale_barcode'] ?? null;
+
+        return is_array($rules) ? $rules : null;
     }
 
     /**

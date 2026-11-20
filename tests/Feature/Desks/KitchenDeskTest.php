@@ -9,6 +9,7 @@ use Rishadblack\SyllooPosCore\Desks\TablesDesk;
 use Rishadblack\SyllooPosCore\Models\AddonGroup;
 use Rishadblack\SyllooPosCore\Models\AuditLog;
 use Rishadblack\SyllooPosCore\Models\Category;
+use Rishadblack\SyllooPosCore\Models\KitchenStation;
 use Rishadblack\SyllooPosCore\Models\KitchenTicket;
 use Rishadblack\SyllooPosCore\Models\Order;
 use Rishadblack\SyllooPosCore\Support\KitchenStations;
@@ -62,10 +63,9 @@ beforeEach(function () {
     $this->rice = tillProduct('Fried rice', 200.0);
     $this->tea = tillProduct('Tea', 50.0, attributes: ['category_ids' => [(string) $this->drinks->id]]);
     $this->table = diningTable('T1');
-    KitchenStations::save([
-        ['name' => 'Kitchen', 'printer' => 'bt:AA:BB:CC:DD:EE:01', 'categories' => [], 'default' => true],
-        ['name' => 'Bar', 'printer' => 'net:192.168.1.60', 'categories' => [(string) $this->drinks->id]],
-    ], false);
+    $this->kitchen = kitchenStation('Kitchen', default: true, printer: 'bt:AA:BB:CC:DD:EE:01');
+    $this->bar = kitchenStation('Bar', sort: 1, categoryIds: [(string) $this->drinks->id], printer: 'net:192.168.1.60');
+    KitchenStations::setFallbackToReceipt(false);
 });
 
 /**
@@ -216,25 +216,34 @@ it('asks for the add-ons of a dish: its own line, priced add-ons under it, choic
     expect(collect($dish->lines())->pluck('name')->all())->toBe(['Fried rice']);
 });
 
-it('keeps the kitchen stations of this till with a printer each, and test-prints one', function () {
-    KitchenStations::save([], true);
+it('lists the ERP\'s stations with this till\'s printer of each, and test-prints one', function () {
+    $barId = (string) $this->bar->id;
 
-    $this->desk->addStation('Grill');
-    $this->desk->addStation('Bar');
-    expect(fn () => $this->desk->addStation('grill'))->toThrow(SaleRefused::class, __('till.station_name_taken'))
-        ->and(fn () => $this->desk->addStation(' '))->toThrow(SaleRefused::class, __('till.station_name_needed'));
-
-    $this->desk->setStationPrinter(1, 'usb:04b8:0202');
-    $this->desk->toggleStationCategory(1, (string) $this->drinks->id);
-    $this->desk->makeDefaultStation(1);
-    $this->desk->setFallbackToReceipt(false);
-
-    expect($this->desk->stations()[1])->toBe(['name' => 'Bar', 'printer' => 'usb:04b8:0202', 'categories' => [(string) $this->drinks->id], 'default' => true])
-        ->and($this->desk->stations()[0]['default'])->toBeFalse()
+    expect($this->desk->stations()[1])->toBe(['id' => $barId, 'name' => 'Bar', 'printer' => 'net:192.168.1.60', 'categories' => [(string) $this->drinks->id], 'default' => false, 'sort' => 1])
+        ->and($this->desk->stations()[0]['default'])->toBeTrue()
+        ->and($this->desk->setStationPrinter($barId, ' usb:04b8:0202 '))->toBeTrue()
+        ->and($this->desk->setStationPrinter('no-such-station', 'usb:1'))->toBeFalse()
+        ->and($this->desk->stations()[1]['printer'])->toBe('usb:04b8:0202')
         ->and($this->desk->fallbackToReceipt())->toBeFalse()
-        ->and($this->desk->testPrint(1))->toBeTrue()
+        ->and($this->desk->testPrint($barId))->toBeTrue()
+        ->and($this->desk->testPrint('no-such-station'))->toBeFalse()
         ->and($this->printer->printed[0]['printer'])->toBe('usb:04b8:0202');
 
-    $this->desk->removeStation(0);
-    expect(array_column($this->desk->stations(), 'name'))->toBe(['Bar']);
+    // No printer here: the station prints on the receipt printer, its tickets keep the station's name.
+    $this->desk->setStationPrinter($barId, null);
+    $this->desk->setFallbackToReceipt(true);
+
+    expect(KitchenStations::stationFor($this->tea))->toBe(['name' => 'Bar', 'printer' => null])
+        ->and(KitchenStations::printers())->toBe([(string) $this->kitchen->id => 'bt:AA:BB:CC:DD:EE:01'])
+        ->and($this->desk->fallbackToReceipt())->toBeTrue();
+});
+
+it('prints every ticket on the receipt printer, headed Kitchen, while the ERP sent no station', function () {
+    KitchenStation::query()->delete();
+    $bill = kitchenBill([$this->rice]);
+    $this->desk->send(SaleDesk::forWalkIn($bill['lines']), $bill['table'], [], null);
+    $this->desk->printWaiting();
+
+    expect(KitchenTicket::query()->first()->station)->toBe(KitchenStations::RECEIPT_STATION)
+        ->and($this->printer->printed[0]['printer'])->toBeNull();
 });

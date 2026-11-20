@@ -206,6 +206,8 @@ class KitchenTickets
             'late' => $ticket->created_at && $ticket->created_at->diffInMinutes(now()) >= self::LATE_MINUTES,
             'cashier' => (string) (Auth::user()?->name ?? ''),
             'paperWidth' => (int) ($this->receipts->settings()['paper_width'] ?? 80),
+            // The ERP's kitchen ticket options (title, served by); as before without them.
+            'design' => $this->receipts->kitchenDesign(),
         ])->render();
 
         return $this->receipts->finishHtml($html);

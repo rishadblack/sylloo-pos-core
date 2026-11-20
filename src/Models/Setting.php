@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Rishadblack\SyllooPosCore\Database\Factories\SettingFactory;
+use Rishadblack\SyllooPosCore\Services\ReceiptDesign;
 
 /**
  * A terminal setting: one row per parameter.
@@ -32,7 +33,7 @@ class Setting extends Model
     /**
      * General app settings, with their defaults.
      *
-     * @var array<string, string|null>
+     * @var array<string, string|int|null>
      */
     public const GENERAL_DEFAULTS = [
         'timezone' => 'Asia/Dhaka',
@@ -44,11 +45,6 @@ class Setting extends Model
         'idle_lock_minutes' => 10,
         // When the cash drawer on the receipt printer opens (off, cash, every), see CashDrawer.
         'cash_drawer' => 'off',
-        // Barcodes of a shop scale (ScaleBarcode): prefixes (empty: off), weight or price, item digits, decimals.
-        'scale_barcode_prefixes' => '',
-        'scale_barcode_kind' => 'weight',
-        'scale_barcode_item_digits' => 5,
-        'scale_barcode_decimals' => 3,
         // Touch mode (audit Q12): auto (bigger buttons on a touch screen), on, off.
         'touch_mode' => 'auto',
         // The terminal's look (audit L3): light, dark or contrast; normal or large text.
@@ -76,8 +72,9 @@ class Setting extends Model
     ];
 
     /**
-     * Receipt settings, with their defaults (ReceiptPrintService: the layout and what it shows, and the printer).
-     * Every option has a safe default, so a new terminal prints a correct receipt without any setup.
+     * The receipt printer's settings, with their defaults: this till's hardware, kept on release
+     * (LocalDataReset::computerSettings()). The receipt design is the ERP's ({@see ReceiptDesign},
+     * with its own fallback defaults), never a setting of the till; the barcode is always Code 128.
      *
      * @var array<string, string|int|bool|null>
      */
@@ -91,33 +88,6 @@ class Setting extends Model
         'receipt_offset_x' => 0,
         'receipt_scale' => 100,
         'receipt_auto_print' => 'ask',
-        'receipt_layout' => 'standard',
-        'receipt_font_size' => 'normal',
-        'receipt_show_logo' => true,
-        'receipt_show_slogan' => true,
-        'receipt_show_outlet_name' => true,
-        'receipt_show_address' => true,
-        'receipt_show_contact' => true,
-        'receipt_show_email' => false,
-        'receipt_show_website' => true,
-        'receipt_show_vat_no' => true,
-        'receipt_show_cashier' => true,
-        'receipt_show_customer' => true,
-        'receipt_show_note' => true,
-        'receipt_show_barcode' => true,
-        'receipt_show_code' => false,
-        'receipt_show_unit' => true,
-        'receipt_show_line_discount' => true,
-        'receipt_show_line_vat' => false,
-        'receipt_show_serials' => true,
-        'receipt_show_warranty' => true,
-        'receipt_show_amount_in_words' => true,
-        'receipt_reprint_mark' => true,
-        // A line above the receipt title, e.g. "Mushak 6.3"
-        'receipt_header_text' => null,
-        // One line per footer line (return policy, thank-you)
-        'receipt_footer_text' => 'Thank you for shopping with us!',
-        'receipt_barcode_type' => 'C128',
     ];
 
     /**

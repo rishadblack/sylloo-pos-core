@@ -17,7 +17,7 @@ use Rishadblack\SyllooPosCore\Services\SaleReturns;
 class ReceiptOrderData extends JsonResource
 {
     /**
-     * Barcode symbology for the order code (receipt_barcode_type setting).
+     * Barcode symbology for the order code: Code 128 (receipts print no other type).
      */
     protected string $barcodeType = 'C128';
 

@@ -1,9 +1,11 @@
 {{--
     A kitchen ticket (KitchenTickets::render, erp: docs/restaurant.md): the fields of the ERP's kitchen_ticket layout, with
     table, mode, ticket number and time in large type, add-ons indented and notes for the cook. Never a price. Every value
-    is escaped.
+    is escaped. The ERP's kitchen options (ReceiptDesign::current('kitchen')) give the title and the "served by" row;
+    without them the ticket prints as before (no title, "By").
 --}}
 @php
+    $design = $design ?? \Rishadblack\SyllooPosCore\Services\ReceiptDesign::KITCHEN_WITHOUT_OPTIONS;
     $narrow = $paperWidth === 58;
     $content = $narrow ? 48 : 72;
     $fontSize = $narrow ? 12 : 14;
@@ -23,7 +25,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Kitchen ticket {{ $ticket->number }}</title>
+    <title>{{ $design['title'] ?? 'Kitchen ticket' }} {{ $ticket->number }}</title>
     <style>
         @page { size: {{ $paperWidth }}mm auto; margin: 0; }
         * { box-sizing: border-box; }
@@ -39,6 +41,7 @@
         }
         .center { text-align: center; }
         .notice { margin-bottom: 2mm; padding: 1mm; border: 2px solid #000; font-weight: bold; text-align: center; }
+        .title { font-size: 1.2em; font-weight: bold; letter-spacing: 1px; text-align: center; text-transform: uppercase; }
         .kind { font-size: 1.6em; font-weight: bold; letter-spacing: 2px; text-align: center; }
         .table { font-size: 2em; font-weight: bold; text-align: center; }
         .big { font-size: 1.3em; font-weight: bold; }
@@ -55,6 +58,9 @@
 <body>
     @if ($notice)
         <div class="notice">{{ $notice }}</div>
+    @endif
+    @if (filled($design['title'] ?? null))
+        <div class="title">{{ $design['title'] }}</div>
     @endif
     @if ($kindTitle)
         <div class="kind">*** {{ $kindTitle }} ***</div>
@@ -75,8 +81,8 @@
         @if ($order?->guest_count)
             <tr><td>Guests</td><td style="text-align:right">{{ $order->guest_count }}</td></tr>
         @endif
-        @if (filled($cashier))
-            <tr><td>By</td><td style="text-align:right">{{ $cashier }}</td></tr>
+        @if (($design['show_cashier'] ?? true) && filled($cashier))
+            <tr><td>{{ filled($design['label_served_by'] ?? null) ? $design['label_served_by'] : 'By' }}</td><td style="text-align:right">{{ $cashier }}</td></tr>
         @endif
     </table>
 

@@ -13,6 +13,7 @@ use Rishadblack\SyllooPosCore\Facades\QueueWorker;
 use Rishadblack\SyllooPosCore\Facades\Settings;
 use Rishadblack\SyllooPosCore\Models\Setting;
 use Rishadblack\SyllooPosCore\Support\DeviceState;
+use Rishadblack\SyllooPosCore\Support\KitchenStations;
 use Rishadblack\SyllooPosCore\Support\TillQueues;
 
 /**
@@ -50,14 +51,14 @@ class LocalDataReset
 
     /**
      * Till settings that belong to the computer, not to the business: kept when a released device cleans itself
-     * (../sylloo-erp-docs/erp/device-api.md §3): the printer, paper and print settings, the look, the drawer and the
-     * backup folder.
+     * (../sylloo-erp-docs/erp/device-api.md §3): the look, the drawer, the backup folder and the lock time; with them
+     * {@see self::computerSettings()} keeps the receipt printer's settings and the kitchen stations' printers. The
+     * receipt design, the stations and the scale rules are the ERP's and come again with the next activation.
      *
      * @var list<string>
      */
     public const COMPUTER_SETTINGS = [
         'touch_mode', 'terminal_theme', 'terminal_text', 'cash_drawer', 'backup_folder', 'idle_lock_minutes',
-        'scale_barcode_prefixes', 'scale_barcode_kind', 'scale_barcode_item_digits', 'scale_barcode_decimals',
     ];
 
     /**
@@ -161,14 +162,14 @@ class LocalDataReset
     }
 
     /**
-     * The computer's own settings ({@see self::COMPUTER_SETTINGS}, every receipt and printer setting and
-     * {@see self::COMPUTER_NATIVE_SETTINGS}) as they are now.
+     * The computer's own settings ({@see self::COMPUTER_SETTINGS}, the receipt printer's settings, the kitchen
+     * stations' printers with the kitchen fallback, and {@see self::COMPUTER_NATIVE_SETTINGS}) as they are now.
      *
      * @return array{till: array<string, ?string>, native: array<string, mixed>}
      */
     protected function computerSettings(): array
     {
-        $parameters = [...self::COMPUTER_SETTINGS, ...array_keys(Setting::RECEIPT_DEFAULTS)];
+        $parameters = [...self::COMPUTER_SETTINGS, ...array_keys(Setting::RECEIPT_DEFAULTS), KitchenStations::PRINTERS, KitchenStations::FALLBACK];
         $native = [];
 
         foreach (self::COMPUTER_NATIVE_SETTINGS as $key) {

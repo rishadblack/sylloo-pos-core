@@ -23,6 +23,7 @@ use Rishadblack\SyllooPosCore\Models\Contact;
 use Rishadblack\SyllooPosCore\Models\ContactGroup;
 use Rishadblack\SyllooPosCore\Models\DailyCategory;
 use Rishadblack\SyllooPosCore\Models\DiningTable;
+use Rishadblack\SyllooPosCore\Models\KitchenStation;
 use Rishadblack\SyllooPosCore\Models\Order;
 use Rishadblack\SyllooPosCore\Models\PaymentMethod;
 use Rishadblack\SyllooPosCore\Models\Product;
@@ -137,6 +138,9 @@ class PullErpJob implements ShouldQueue
         'PosTable' => DiningTable::class,
         // A restaurant's add-on groups with their choices and links, one row per group (phase 7), also only while on.
         'ProductAddonGroup' => AddonGroup::class,
+        // A restaurant's kitchen stations of the till's outlet ({id, name, default, sort, category_ids[]},
+        // ../sylloo-erp-docs/pos/receipt-design.md), also only while on; each till picks the printer of each.
+        'PosKitchenStation' => KitchenStation::class,
     ];
 
     /**
@@ -144,7 +148,7 @@ class PullErpJob implements ShouldQueue
      *
      * @var list<string>
      */
-    public const RESTAURANT_MODELS = ['PosTable', 'ProductAddonGroup'];
+    public const RESTAURANT_MODELS = ['PosTable', 'ProductAddonGroup', 'PosKitchenStation'];
 
     // Cache schema columns to reduce repeated DB calls
     protected static array $tableColumnsCache = [];

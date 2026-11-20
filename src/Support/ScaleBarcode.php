@@ -2,40 +2,64 @@
 
 namespace Rishadblack\SyllooPosCore\Support;
 
-use Rishadblack\SyllooPosCore\Models\Setting;
+use Rishadblack\SyllooPosCore\Services\TerminalProfile;
+use Throwable;
 
 /**
  * Barcodes printed by a shop scale (audit §2.3, weighed / price-embedded barcodes): EAN-13 made of a prefix the shop
  * sets (e.g. 20–29), the item's code (5 digits by default), the weight or the price (the rest) and a check digit.
- * "2100123012504" with prefix 21, item 00123, weight 01250 in grams is 1.250 kg of item 123. Off unless the shop
- * names its prefixes (Settings).
+ * "2100123012504" with prefix 21, item 00123, weight 01250 in grams is 1.250 kg of item 123. The rules are the
+ * ERP's (terminal profile `scale_barcode`, ../sylloo-erp-docs/pos/receipt-design.md); off while it sent none or no
+ * prefix.
  */
 class ScaleBarcode
 {
-    public const PREFIXES = 'scale_barcode_prefixes';
-
-    public const KIND = 'scale_barcode_kind';
-
-    public const ITEM_DIGITS = 'scale_barcode_item_digits';
-
-    public const DECIMALS = 'scale_barcode_decimals';
-
     /** @var array<string, string> */
     public const KINDS = ['weight' => 'Weight (quantity)', 'price' => 'Price (amount)'];
 
     /**
+     * The rules without the ERP's: off.
+     *
+     * @var array{prefixes: list<string>, kind: string, item_digits: int, decimals: int}
+     */
+    public const DEFAULTS = ['prefixes' => [], 'kind' => 'weight', 'item_digits' => 5, 'decimals' => 3];
+
+    /**
+     * The ERP's rules (`{prefixes: "20,21", kind, item_digits, decimals}`), checked: prefixes of 1 to 3 digits, item
+     * digits 3 to 7, decimals 0 to 3.
+     *
      * @return array{prefixes: list<string>, kind: string, item_digits: int, decimals: int}
      */
     public static function settings(): array
     {
-        $prefixes = array_values(array_filter(array_map('trim', explode(',', (string) Setting::valueOf(self::PREFIXES))), fn (string $prefix) => preg_match('/^\d{1,3}$/', $prefix) === 1));
-        $kind = (string) Setting::valueOf(self::KIND);
+        try {
+            $rules = app(TerminalProfile::class)->scaleBarcode();
+        } catch (Throwable) {
+            $rules = null;
+        }
+
+        return self::fromRules($rules ?? []);
+    }
+
+    /**
+     * @param  array<string, mixed>  $rules
+     * @return array{prefixes: list<string>, kind: string, item_digits: int, decimals: int}
+     */
+    public static function fromRules(array $rules): array
+    {
+        $prefixes = $rules['prefixes'] ?? [];
+        $prefixes = is_array($prefixes) ? $prefixes : explode(',', is_scalar($prefixes) ? (string) $prefixes : '');
+        $prefixes = array_values(array_unique(array_filter(
+            array_map(fn (mixed $prefix) => is_scalar($prefix) ? trim((string) $prefix) : '', $prefixes),
+            fn (string $prefix) => preg_match('/^\d{1,3}$/', $prefix) === 1,
+        )));
+        $kind = is_string($rules['kind'] ?? null) ? $rules['kind'] : '';
 
         return [
             'prefixes' => $prefixes,
-            'kind' => array_key_exists($kind, self::KINDS) ? $kind : 'weight',
-            'item_digits' => max(3, min(7, (int) Setting::valueOf(self::ITEM_DIGITS))),
-            'decimals' => max(0, min(3, (int) Setting::valueOf(self::DECIMALS))),
+            'kind' => array_key_exists($kind, self::KINDS) ? $kind : self::DEFAULTS['kind'],
+            'item_digits' => is_numeric($rules['item_digits'] ?? null) ? max(3, min(7, (int) $rules['item_digits'])) : self::DEFAULTS['item_digits'],
+            'decimals' => is_numeric($rules['decimals'] ?? null) ? max(0, min(3, (int) $rules['decimals'])) : self::DEFAULTS['decimals'],
         ];
     }
 

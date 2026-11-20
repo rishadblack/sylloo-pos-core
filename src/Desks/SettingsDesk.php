@@ -13,8 +13,8 @@ use Rishadblack\SyllooPosCore\Models\Setting;
 use Rishadblack\SyllooPosCore\Models\User;
 use Rishadblack\SyllooPosCore\Services\LocalBackup;
 use Rishadblack\SyllooPosCore\Services\OrderRetention;
+use Rishadblack\SyllooPosCore\Services\ReceiptDesign;
 use Rishadblack\SyllooPosCore\Services\ReceiptPrintService;
-use Rishadblack\SyllooPosCore\Services\SettingsTransfer;
 use Rishadblack\SyllooPosCore\Services\StaffDirectory;
 use Rishadblack\SyllooPosCore\Services\SupportBundle;
 use Rishadblack\SyllooPosCore\Support\IdleMinutes;
@@ -22,10 +22,10 @@ use Throwable;
 
 /**
  * The till's own settings as plain values (android-pos-plan.md §6.4 Settings and Sync, §9; the PC till's Settings page
- * and its hourly schedule): the lock time and the days a synced sale is kept, the receipt (layout, font size, header
- * and footer lines, what it shows) with its preview, copying the settings out to a file and in from one
- * ({@see SettingsTransfer}), the database copies ({@see LocalBackup}) and removing old synced sales
- * ({@see OrderRetention}) once a day, and the unsent sales export and support file of the Sync screen.
+ * and its hourly schedule): the lock time and the days a synced sale is kept, the receipt as it prints (read-only: the
+ * design is set in Sylloo ERP, ../sylloo-erp-docs/pos/receipt-design.md) with its preview, the database copies
+ * ({@see LocalBackup}) and removing old synced sales ({@see OrderRetention}) once a day, and the unsent sales export and
+ * support file of the Sync screen.
  *
  * Changing settings needs the {@see self::RIGHT} right, or a manager's approval ({@see ApprovalDesk}); a till the ERP
  * sent no staff list at all (an older ERP) may change them, as no PIN could ever approve (the PC's rule). The printer,
@@ -41,22 +41,11 @@ class SettingsDesk
 
     public const MAX_KEPT_DAYS = 3650;
 
-    public const MAX_HEADER = 100;
-
-    public const MAX_FOOTER = 500;
-
-    /** The biggest settings file read (the PC's upload limit, 200 KB). */
-    public const MAX_FILE_BYTES = 200 * 1024;
-
-    /** @var list<string> */
-    public const FONT_SIZES = ['normal', 'large'];
-
     /** Cache key of the once-a-day guard of {@see self::runDailyOnce()}, with the date. */
     public const DAILY_KEY = 'pos-daily-jobs';
 
     public function __construct(
         protected ReceiptPrintService $receipts,
-        protected SettingsTransfer $transfer,
         protected LocalBackup $backup,
         protected OrderRetention $retention,
         protected StaffDirectory $staff,
@@ -113,9 +102,12 @@ class SettingsDesk
     }
 
     /**
-     * The receipt as it prints now: layout, font size, header and footer lines, and every switch by key.
+     * The receipt as it prints now, read-only (the design is the ERP's): layout, font size, header and footer lines,
+     * every switch by key, and whether the ERP sent a design (`from_erp`; the shipped defaults otherwise). Also the
+     * title, the line under the address (`header_note`) and the printed words (`labels`, label key => word; a blank
+     * one prints the till's own and is left out).
      *
-     * @return array{layout: string, font_size: string, header_text: ?string, footer_text: ?string, switches: array<string, bool>}
+     * @return array{layout: string, font_size: string, title: ?string, header_note: ?string, header_text: ?string, footer_text: ?string, labels: array<string, string>, switches: array<string, bool>, from_erp: bool}
      */
     public function receipt(): array
     {
@@ -124,14 +116,18 @@ class SettingsDesk
         return [
             'layout' => (string) $settings['layout'],
             'font_size' => (string) $settings['font_size'],
+            'title' => $settings['title'] ?? null,
+            'header_note' => $settings['header_note'] ?? null,
             'header_text' => $settings['header_text'],
             'footer_text' => $settings['footer_text'],
+            'labels' => collect(ReceiptDesign::labelKeys())->mapWithKeys(fn (string $key) => [$key => $settings[$key] ?? null])->filter(fn ($word) => filled($word))->map(fn ($word) => (string) $word)->all(),
             'switches' => collect(ReceiptPrintService::switchKeys())->mapWithKeys(fn (string $key) => [$key => (bool) $settings[$key]])->all(),
+            'from_erp' => rescue(fn () => $this->receipts->design()->fromErp(), false, false),
         ];
     }
 
     /**
-     * The receipt layouts, by key, in the till's language.
+     * The receipt layouts, by key, in the till's language (to name the one the ERP chose).
      *
      * @return array<string, string>
      */
@@ -141,7 +137,8 @@ class SettingsDesk
     }
 
     /**
-     * The receipt's switches in their groups, in the till's language: group => [key => label].
+     * The receipt's switches in their groups, in the till's language: group => [key => label] (to list what the ERP's
+     * design shows).
      *
      * @return array<string, array<string, string>>
      */
@@ -159,62 +156,8 @@ class SettingsDesk
     }
 
     /**
-     * Keep the receipt's layout or font size.
-     *
-     * @throws SettingsRefused
-     */
-    public function chooseReceipt(string $choice, string $value): void
-    {
-        $allowed = match ($choice) {
-            'layout' => array_keys(ReceiptPrintService::LAYOUTS),
-            'font_size' => self::FONT_SIZES,
-            default => [],
-        };
-
-        if (! in_array($value, $allowed, true)) {
-            throw new SettingsRefused(__('till.settings_unknown_choice'));
-        }
-
-        $this->receipts->saveSettings([$choice => $value]);
-    }
-
-    /**
-     * Show or hide one part of the receipt.
-     *
-     * @throws SettingsRefused
-     */
-    public function switchReceipt(string $key, bool $on): void
-    {
-        if (! in_array($key, ReceiptPrintService::switchKeys(), true)) {
-            throw new SettingsRefused(__('till.settings_unknown_choice'));
-        }
-
-        $this->receipts->saveSettings([$key => $on]);
-    }
-
-    /**
-     * The receipt's own header line and footer; blank removes them.
-     *
-     * @throws SettingsRefused
-     */
-    public function setReceiptTexts(?string $header, ?string $footer): void
-    {
-        $header = filled($header) ? trim((string) $header) : null;
-        $footer = filled($footer) ? trim((string) $footer) : null;
-
-        if (mb_strlen((string) $header) > self::MAX_HEADER) {
-            throw new SettingsRefused(__('till.settings_header_long', ['max' => self::MAX_HEADER]));
-        }
-
-        if (mb_strlen((string) $footer) > self::MAX_FOOTER) {
-            throw new SettingsRefused(__('till.settings_footer_long', ['max' => self::MAX_FOOTER]));
-        }
-
-        $this->receipts->saveSettings(['header_text' => $header, 'footer_text' => $footer]);
-    }
-
-    /**
-     * The sample receipt with the saved settings, as the printer gets it (one self-contained HTML page).
+     * The sample receipt with the ERP's design and this till's printer settings, as the printer gets it (one
+     * self-contained HTML page).
      */
     public function previewHtml(?string $cashierId = null): string
     {
@@ -228,7 +171,16 @@ class SettingsDesk
      */
     public function previewLines(?string $cashierId = null): array
     {
-        $html = $this->previewHtml($cashierId);
+        return self::textLines($this->previewHtml($cashierId));
+    }
+
+    /**
+     * Any printout (a receipt, a kitchen ticket) as lines of text: the logo and barcode left out.
+     *
+     * @return list<string>
+     */
+    public static function textLines(string $html): array
+    {
         $html = (string) preg_replace('#<(head|style|script|svg|title)\b.*?</\1>#is', '', $html);
         $html = (string) preg_replace('#<img\b[^>]*>#i', '', $html);
         $html = (string) preg_replace('#</t[dh]>#i', '  ', $html);
@@ -238,128 +190,6 @@ class SettingsDesk
         $lines = array_map(fn (string $line) => trim((string) preg_replace('/[ \t\x{00A0}]+/u', ' ', $line)), explode("\n", $text));
 
         return array_values(array_filter($lines, fn (string $line) => $line !== ''));
-    }
-
-    /**
-     * Write this till's settings to a file in the folder given and return its path.
-     *
-     * @throws SettingsRefused
-     */
-    public function exportSettings(string $folder): string
-    {
-        $path = rtrim($folder, '\\/').DIRECTORY_SEPARATOR.'sylloo-pos-settings-'.now()->format('Y-m-d').'.json';
-
-        try {
-            File::ensureDirectoryExists(dirname($path));
-
-            if (File::put($path, $this->transfer->exportJson()) === false) {
-                throw new SettingsRefused(__('till.settings_not_exported'));
-            }
-        } catch (SettingsRefused $refused) {
-            throw $refused;
-        } catch (Throwable $exception) {
-            report($exception);
-
-            throw new SettingsRefused(__('till.settings_not_exported'));
-        }
-
-        return $path;
-    }
-
-    /**
-     * The settings files this till can read in the folders given, newest first.
-     *
-     * @param  list<string>  $folders
-     * @return list<array{path: string, name: string, at: Carbon}>
-     */
-    public function settingsFiles(array $folders): array
-    {
-        return collect($folders)
-            ->filter(fn (string $folder) => File::isDirectory($folder))
-            ->flatMap(fn (string $folder) => File::glob(rtrim($folder, '\\/').DIRECTORY_SEPARATOR.'sylloo-pos-settings-*.json') ?: [])
-            ->filter(fn (string $file) => is_readable($file))
-            ->unique()
-            ->map(fn (string $file) => ['path' => $file, 'name' => basename($file), 'at' => Carbon::createFromTimestamp(File::lastModified($file))])
-            ->sortByDesc(fn (array $file) => $file['at']->getTimestamp())
-            ->values()
-            ->all();
-    }
-
-    /**
-     * What a settings file (its text) would change, without changing anything: the changes and notes for the
-     * cashier. A printer that is not one of $printers is kept as it is (the PC's rule).
-     *
-     * @param  list<string>  $printers
-     * @return array{changes: list<array{path: string, from: mixed, to: mixed}>, notes: list<string>}
-     *
-     * @throws SettingsRefused
-     */
-    public function readImport(string $json, array $printers = []): array
-    {
-        $data = strlen($json) <= self::MAX_FILE_BYTES ? json_decode($json, true) : null;
-
-        if (! is_array($data) || ($data['format'] ?? null) !== SettingsTransfer::FORMAT) {
-            throw new SettingsRefused(__('till.settings_file_wrong'));
-        }
-
-        if (! is_int($data['format_version'] ?? null) || $data['format_version'] > SettingsTransfer::FORMAT_VERSION) {
-            throw new SettingsRefused(__('till.settings_file_newer'));
-        }
-
-        $preview = $this->transfer->preview($json, $printers);
-
-        if ($preview['errors'] !== []) {
-            $names = collect($preview['errors'])->map(fn (string $error) => Str::before($error, ':'))->implode(', ');
-
-            throw new SettingsRefused(__('till.settings_file_bad', ['names' => $names]));
-        }
-
-        $rules = SettingsTransfer::rules();
-        $unknown = [];
-
-        foreach (['receipt', 'printing', 'terminal', 'kitchen'] as $group) {
-            foreach (array_keys((array) ($data[$group] ?? [])) as $key) {
-                if (! array_key_exists("{$group}.{$key}", $rules)) {
-                    $unknown[] = "{$group}.{$key}";
-                }
-            }
-        }
-
-        $notes = [];
-
-        if ($unknown !== []) {
-            $notes[] = __('till.settings_file_unknown', ['names' => implode(', ', $unknown)]);
-        }
-
-        $printer = $data['printing']['printer'] ?? null;
-
-        if (is_string($printer) && filled($printer) && ! in_array($printer, $printers, true)) {
-            $notes[] = __('till.settings_file_printer_kept');
-        }
-
-        $changes = [];
-
-        foreach ($preview['changes'] as $path => $change) {
-            $changes[] = ['path' => $path, 'from' => $change['from'], 'to' => $change['to']];
-        }
-
-        return ['changes' => $changes, 'notes' => $notes];
-    }
-
-    /**
-     * Save what a settings file changes, in one go. Returns how many settings changed.
-     *
-     * @param  list<string>  $printers
-     *
-     * @throws SettingsRefused
-     */
-    public function importSettings(string $json, array $printers = []): int
-    {
-        $changes = $this->readImport($json, $printers)['changes'];
-
-        $this->transfer->apply(collect($changes)->mapWithKeys(fn (array $change) => [$change['path'] => ['from' => $change['from'], 'to' => $change['to']]])->all());
-
-        return count($changes);
     }
 
     /**

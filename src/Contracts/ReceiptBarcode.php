@@ -11,7 +11,7 @@ interface ReceiptBarcode
     /**
      * The barcode as an SVG document, or null when the code can not be drawn (then no barcode is printed).
      *
-     * @param  string  $type  the symbology the shop chose (setting `receipt_barcode_type`, `C128` by default)
+     * @param  string  $type  the symbology: always `C128` (the setting `receipt_barcode_type` is gone)
      */
     public function svg(string $code, string $type): ?string;
 }

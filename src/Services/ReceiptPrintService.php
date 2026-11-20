@@ -24,8 +24,8 @@ use Throwable;
 
 /**
  * Renders an order with one of the receipt layouts shipped with the app (resources/views/receipts/layouts) and sends
- * it to the receipt printer. The design is closed (audit §7.3): the admin picks a layout and switches what it shows on
- * the Settings page; the store details come from the ERP (TerminalProfile).
+ * it to the receipt printer. The design is closed (audit §7.3) and set in the ERP (ReceiptDesign: the layout and what
+ * it shows); the till keeps only its printer choices. The store details come from the ERP too (TerminalProfile).
  */
 class ReceiptPrintService
 {
@@ -41,7 +41,7 @@ class ReceiptPrintService
     ];
 
     /**
-     * What the admin may switch on or off, by group, with the label on the Settings page (setting `receipt_<key>`).
+     * What the ERP's design switches on or off (ReceiptDesign), by group, with the label a read-only preview may show.
      *
      * @var array<string, array<string, string>>
      */
@@ -59,6 +59,7 @@ class ReceiptPrintService
         'Sale' => [
             'show_cashier' => 'Cashier',
             'show_customer' => 'Customer (never a walk-in customer)',
+            'show_customer_mobile' => 'Customer mobile',
             'show_note' => 'Order note',
             'show_barcode' => 'Order barcode',
         ],
@@ -70,9 +71,18 @@ class ReceiptPrintService
             'show_serials' => 'Serial numbers',
             'show_warranty' => 'Warranty end',
         ],
+        'Totals' => [
+            'show_total_subtotal' => 'Subtotal',
+            'show_total_vat' => 'VAT',
+            'show_total_discount' => 'Discount',
+            'show_total_charges' => 'Charges',
+            'show_total_rounding' => 'Rounding',
+            'show_total_due' => 'Due',
+        ],
         'Totals and footer' => [
             'show_amount_in_words' => 'Amount in words',
             'reprint_mark' => '"Reprint" on reprinted receipts',
+            'show_print_time' => 'Print date and time',
         ],
     ];
 
@@ -93,11 +103,25 @@ class ReceiptPrintService
 
     public const MAX_SCALE = 150;
 
-    public function __construct(protected TerminalProfile $profile) {}
+    /**
+     * The printer settings a till keeps (setting `receipt_<key>`, {@see Setting::RECEIPT_DEFAULTS}); `paper_width` is
+     * saved from the `paper_width_setting` choice.
+     *
+     * @var list<string>
+     */
+    public const PRINTER_KEYS = ['printer', 'paper_width', 'print_mode', 'copies', 'margins', 'offset_x', 'scale', 'auto_print'];
+
+    protected ReceiptDesign $design;
+
+    public function __construct(protected TerminalProfile $profile, ?ReceiptDesign $design = null)
+    {
+        $this->design = $design ?? new ReceiptDesign($profile);
+    }
 
     /**
-     * Receipt settings from the settings table (receipt_* parameters), typed, with defaults for missing ones.
-     * `paper_width` is the width printed on (the outlet's when set to "outlet"); `paper_width_setting` the choice.
+     * The receipt settings: this till's printer choices (the settings table) and the ERP's design (ReceiptDesign),
+     * typed. `paper_width` is the width printed on (the outlet's when set to "outlet"); `paper_width_setting` the
+     * choice.
      *
      * @return array<string, mixed>
      */
@@ -110,6 +134,12 @@ class ReceiptPrintService
             $saved = array_intersect_key(Setting::defaults(), Setting::RECEIPT_DEFAULTS);
         }
 
+        try {
+            $design = $this->design->current();
+        } catch (Throwable) {
+            $design = ReceiptDesign::DEFAULTS;
+        }
+
         $settings = [
             'printer' => $saved['receipt_printer'] ?: null,
             'paper_width_setting' => in_array((string) $saved['receipt_paper_width'], ['58', '80'], true) ? (string) $saved['receipt_paper_width'] : 'outlet',
@@ -119,18 +149,46 @@ class ReceiptPrintService
             'offset_x' => (int) ($saved['receipt_offset_x'] ?? 0),
             'scale' => (int) ($saved['receipt_scale'] ?? 0) ?: 100,
             'auto_print' => (string) $saved['receipt_auto_print'],
-            'layout' => array_key_exists((string) $saved['receipt_layout'], self::LAYOUTS) ? (string) $saved['receipt_layout'] : 'standard',
-            'font_size' => $saved['receipt_font_size'] === 'large' ? 'large' : 'normal',
-            'header_text' => $saved['receipt_header_text'] ?: null,
-            'footer_text' => $saved['receipt_footer_text'] ?? null,
-            'barcode_type' => $saved['receipt_barcode_type'] ?: 'C128',
+            ...$design,
         ];
 
-        foreach (self::switchKeys() as $key) {
-            $settings[$key] = (bool) $saved['receipt_'.$key];
-        }
-
         return $this->withPaperWidth($settings);
+    }
+
+    /**
+     * The design this till prints with (the ERP's, else the defaults).
+     */
+    public function design(): ReceiptDesign
+    {
+        return $this->design;
+    }
+
+    /**
+     * The return receipt's design (the ERP's `return_options`, else its `options`, else the return defaults).
+     *
+     * @return array<string, bool|string|null>
+     */
+    public function returnDesign(): array
+    {
+        try {
+            return $this->design->current('return');
+        } catch (Throwable) {
+            return ReceiptDesign::forReturn(null, []);
+        }
+    }
+
+    /**
+     * The kitchen ticket's design (the ERP's `kitchen_options`; as before without them).
+     *
+     * @return array<string, bool|string|null>
+     */
+    public function kitchenDesign(): array
+    {
+        try {
+            return $this->design->current('kitchen');
+        } catch (Throwable) {
+            return ReceiptDesign::KITCHEN_WITHOUT_OPTIONS;
+        }
     }
 
     /**
@@ -156,7 +214,8 @@ class ReceiptPrintService
     }
 
     /**
-     * Save the given receipt settings (keys as returned by settings()); others are left as they are.
+     * Save the given printer settings (keys as returned by settings(), {@see self::PRINTER_KEYS}); the design and any
+     * other key are ignored, others are left as they are.
      *
      * @param  array<string, mixed>  $settings
      */
@@ -166,9 +225,7 @@ class ReceiptPrintService
             $settings['paper_width'] = $settings['paper_width_setting'];
         }
 
-        $editable = [...array_diff(array_keys($this->settings()), ['paper_width_setting']), 'paper_width'];
-
-        foreach (Arr::only($settings, $editable) as $key => $value) {
+        foreach (Arr::only($settings, self::PRINTER_KEYS) as $key => $value) {
             Setting::put('receipt_'.$key, $value);
         }
     }
@@ -213,6 +270,11 @@ class ReceiptPrintService
     public function render(Order $order, ?array $settings = null, ?array $store = null, bool $reprint = false): string
     {
         $settings ??= $this->settings();
+
+        // A return prints with the return receipt's design (ReceiptDesign::current('return')).
+        if (! DueCollections::is($order) && $order->isReturn()) {
+            $settings = [...$settings, ...$this->returnDesign()];
+        }
 
         // Old dues paid without a sale print their own receipt (DueCollections).
         $html = DueCollections::is($order)
@@ -281,7 +343,8 @@ class ReceiptPrintService
     {
         $order->loadMissing(['contact', 'creator', 'paymentMethod', 'orderItem.product', 'orderItem.unit', 'transaction.paymentMethod', 'returnOf', 'exchangeReturn.orderItem']);
 
-        $receiptOrder = ReceiptOrderData::make($order)->barcodeType($settings['barcode_type'] ?? 'C128')->resolve();
+        // Always Code 128 (the ERP and both tills print no other type).
+        $receiptOrder = ReceiptOrderData::make($order)->resolve();
 
         return [
             'order' => $receiptOrder,

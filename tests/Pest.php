@@ -6,12 +6,14 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Rishadblack\SyllooPosCore\Facades\Settings;
 use Rishadblack\SyllooPosCore\Models\DiningTable;
+use Rishadblack\SyllooPosCore\Models\KitchenStation;
 use Rishadblack\SyllooPosCore\Models\PaymentMethod;
 use Rishadblack\SyllooPosCore\Models\Product;
 use Rishadblack\SyllooPosCore\Models\Setting;
 use Rishadblack\SyllooPosCore\Models\Vat;
 use Rishadblack\SyllooPosCore\Services\ProductSearchIndex;
 use Rishadblack\SyllooPosCore\Services\TerminalProfile;
+use Rishadblack\SyllooPosCore\Support\KitchenStations;
 use Rishadblack\SyllooPosCore\Tests\TestCase;
 
 pest()->extend(TestCase::class)->in('Unit', 'Feature');
@@ -89,6 +91,34 @@ function readyTill(): void
 function restaurantOn(float $serviceChargePercent = 0): void
 {
     Setting::put(TerminalProfile::SETTING, json_encode(['features' => ['restaurant' => true, 'service_charge_percent' => $serviceChargePercent]]));
+}
+
+/**
+ * Parts of the ERP's terminal profile (`receipt`, `scale_barcode`, …) added to the one this till keeps.
+ *
+ * @param  array<string, mixed>  $blocks
+ */
+function tillProfile(array $blocks): void
+{
+    $profile = json_decode((string) Setting::valueOf(TerminalProfile::SETTING), true);
+
+    Setting::put(TerminalProfile::SETTING, json_encode([...(is_array($profile) ? $profile : []), ...$blocks]));
+}
+
+/**
+ * A kitchen station as a pull from the ERP leaves it, with this till's printer for it (none: the receipt printer).
+ *
+ * @param  list<string>  $categoryIds
+ */
+function kitchenStation(string $name, bool $default = false, int $sort = 0, array $categoryIds = [], ?string $printer = null): KitchenStation
+{
+    $station = KitchenStation::query()->create(['name' => $name, 'default' => $default, 'sort' => $sort, 'category_ids' => $categoryIds]);
+
+    if ($printer !== null) {
+        KitchenStations::setPrinter((string) $station->id, $printer);
+    }
+
+    return $station;
 }
 
 /**

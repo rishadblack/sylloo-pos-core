@@ -2,6 +2,76 @@
 
 All notable changes to `rishadblack/sylloo-pos-core` are documented in this file.
 
+## Unreleased
+
+Shop rules from the ERP, RD2 (`../sylloo-erp-docs/pos/receipt-design.md`). Needs the ERP's RD1; works with an older ERP
+(shipped defaults, no stations, scale barcodes off). **Breaking for the till screens** (PC and Android adapt in RD3/RD4).
+
+- **Receipt design from the ERP:** new `Services\ReceiptDesign`: the terminal profile's `receipt: {version, options}`
+  (ERP ids, `show` / `hide` and text) mapped to the till's keys in one table (`ReceiptDesign::OPTIONS`), typed; an
+  unknown id is ignored, a missing one takes its default; without an ERP design `ReceiptDesign::DEFAULTS` (the ERP's
+  shipped `pos_receipt.json`; the VAT number now shows by default, slogan, outlet name and amount in words are hidden
+  by default). `ReceiptPrintService::settings()` = this till's printer keys + the design; `saveSettings()` saves only
+  `ReceiptPrintService::PRINTER_KEYS`; new `design()`.
+- `Setting::RECEIPT_DEFAULTS` holds only the printer keys (printer, paper width, print mode, copies, margins, offset,
+  scale, after sale). `receipt_barcode_type` is gone: receipts always print Code 128.
+- **Heartbeat:** a `receipt_version` other than the stored `receipt.version` pulls the profile again
+  (`TerminalProfile::receiptVersionDiffers()`); new `TerminalProfile::receipt()`, `scaleBarcode()`.
+- **Scale barcodes from the ERP:** `ScaleBarcode::settings()` reads the profile's `scale_barcode` block (off without
+  it); the four `scale_barcode_*` settings and the constants `PREFIXES`, `KIND`, `ITEM_DIGITS`, `DECIMALS` are gone.
+  New `ScaleBarcode::DEFAULTS`, `fromRules()`.
+- **Kitchen stations from the ERP:** new model `Models\KitchenStation` (table `kitchen_stations`), pulled as
+  `PosKitchenStation` with the restaurant models (`{id, name, default, sort, category_ids[]}`). Each till keeps only
+  the printer of each station (`kitchen_station_printers`, station id => printer) and the fallback switch.
+  `KitchenStations::all()` now gives `{id, name, printer, categories, default, sort}`; new `printers()`, `setPrinter()`,
+  `setFallbackToReceipt()`; `save()`, `clean()` and `SETTING` are gone. A station without a printer here prints on the
+  receipt printer; without stations every ticket goes to the receipt printer headed "Kitchen".
+  `KitchenDesk::setStationPrinter()` and `testPrint()` take the station id; `addStation()`, `removeStation()`,
+  `toggleStationCategory()`, `makeDefaultStation()` are gone.
+- **Settings desk:** the receipt is read-only (`receipt()` adds `from_erp`); `chooseReceipt()`, `switchReceipt()`,
+  `setReceiptTexts()`, `exportSettings()`, `settingsFiles()`, `readImport()`, `importSettings()` and the constants
+  `MAX_HEADER`, `MAX_FOOTER`, `MAX_FILE_BYTES`, `FONT_SIZES` are gone. `Services\SettingsTransfer` is deleted: the
+  settings file (Export / Copy / Import) is no longer made or read; old `sylloo-pos-settings-*.json` files stay untouched.
+- **Migration** `2026_11_20_180000_receipt_design_and_stations_from_the_erp`: creates `kitchen_stations` and deletes
+  the till's own design rows (`receipt_layout`, `receipt_font_size`, `receipt_show_*`, `receipt_reprint_mark`,
+  `receipt_header_text`, `receipt_footer_text`, `receipt_barcode_type`), `kitchen_stations` and `scale_barcode_*`.
+  Effect on a live shop: a header line (e.g. "Mushak 6.3"), footer lines or switches set on a till are gone until set in
+  the ERP (Settings › Invoice setting › POS receipt); stations must be entered in the ERP and a printer picked again on
+  each till; scale prefixes must be entered in the ERP. Printer settings are kept.
+- `LocalDataReset`: `COMPUTER_SETTINGS` no longer holds the scale keys; a release keeps the printer keys, the station
+  printers and the kitchen fallback.
+- Texts: `till.settings_unknown_choice`, `settings_header_long`, `settings_footer_long`, `settings_not_exported`,
+  `settings_file_*`, `station_name_needed`, `station_name_taken`, `station_max` are gone; new
+  `till.receipt_design_from_erp`, `receipt_design_defaults`, `stations_from_erp` (en, bn).
+
+RD5: the tills honour the ERP's other receipt options. Works with an older ERP (shipped defaults; no return or kitchen
+options: as below).
+
+- **More options from the ERP** (`ReceiptDesign::OPTIONS`, same key on the till as the ERP id): `title`, `header_note`
+  (line under the address), `show_customer_mobile`, `show_total_subtotal|vat|discount|charges|rounding|due`,
+  `show_print_time` and the words `label_no`, `label_date`, `label_outlet`, `label_served_by`, `label_customer`,
+  `label_mobile`, `label_shop_vat`, `label_total_subtotal|vat|discount|charges|rounding|due`, `label_total`. Defaults =
+  the ERP's shipped `pos_receipt.json`. A word or title is printed as the ERP sends it; a blank one prints the till's own
+  ("Sales Receipt", "Receipt No", "Cashier", "VAT/BIN:", "TOTAL"…).
+- **Visible changes with the defaults** (matching the ERP's print): title "Receipt", "No.", "Served by", "VAT No.",
+  "Total"; the customer's mobile is hidden unless `show_customer_mobile`; the print time is hidden unless
+  `show_print_time` (Powered by Sylloo always prints); the outlet name prints as an "Outlet" row under the date, not
+  under the shop name.
+- **Return receipt design:** optional profile field `receipt.return_options` (same shape as `options`). A return
+  prints with it; an id it lacks comes from `options`, except the title (`ReceiptDesign::RETURN_OWN`), then the
+  return defaults (`ReceiptDesign::RETURN_DEFAULTS`: "Return Receipt", "Please keep this receipt for your records.").
+  New `ReceiptDesign::current('sale'|'return'|'kitchen')`, `forReturn()`, `ReceiptPrintService::returnDesign()`.
+- **Kitchen ticket:** optional `receipt.kitchen_options` (`ReceiptDesign::KITCHEN_OPTIONS`: `title`, `show_served_by`,
+  `label_served_by`); without it the ticket prints as before (no title, "By"). New `forKitchen()`,
+  `ReceiptPrintService::kitchenDesign()`. `receipt.version` covers all three.
+- **Due-collection receipt** uses the sale design's words, header note, customer mobile, served-by switch and print time.
+- `ReceiptPrintService::SWITCHES` gains `show_customer_mobile`, a "Totals" group and `show_print_time`;
+  `SettingsDesk::receipt()` adds `title`, `header_note`, `labels` (the words set); new `SettingsDesk::textLines()`.
+- **Shared fixture:** `tests/fixtures/erp/pos_receipt.json`, `pos_return_receipt.json` (copied from the ERP); a test
+  fails when an ERP id is neither mapped nor in `ReceiptDesign::IGNORED`, or a default differs.
+- Texts: new `till.receipt_group_totals`, `receipt_switch_show_customer_mobile`, `receipt_switch_show_total_*`,
+  `receipt_switch_show_print_time`, `receipt_title`, `receipt_header_note`, `receipt_labels` (en, bn).
+
 ## 1.1.0 - 2026-11-18
 
 - **"Use another code" is the full release** (base: This device, 2026-11-18): `TillScreens` no longer says `released`

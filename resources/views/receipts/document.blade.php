@@ -1,7 +1,8 @@
 {{--
     The receipt shared by every layout (ReceiptPrintService::LAYOUTS): header, sale details, totals, payments and
     footer. A layout fills in `items` and may hide the logo (`compact`). Every value is escaped: names and notes come
-    from users. Thermal printers can't print to the paper's edges: 58 mm rolls print about 48 mm, 80 mm about 72 mm.
+    from users. The ERP's title and words (`title`, `label_*`, ReceiptDesign) replace the till's own when set; a blank
+    one prints the till's own. A return gets the return receipt's design (ReceiptPrintService::render). Thermal printers can't print to the paper's edges: 58 mm rolls print about 48 mm, 80 mm about 72 mm.
 --}}
 @php
     $narrow = $paperWidth === 58;
@@ -10,12 +11,16 @@
     $showLogo = ($options['show_logo'] ?? false) && ($layout ?? 'standard') !== 'compact' && filled($shop['logo'] ?? null);
     $contact = $order['contact'] ?? null;
     $isWalkIn = ! $contact || ! empty($contact['is_walk_in']);
+    $isReturn = (bool) ($order['is_return'] ?? false);
+    $word = fn (string $key, string $own): string => filled($options[$key] ?? null) ? (string) $options[$key] : $own;
+    $shows = fn (string $key): bool => (bool) ($options[$key] ?? true);
+    $title = $word('title', $isReturn ? 'Refund Receipt' : 'Sales Receipt');
 @endphp
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Receipt {{ $order['code'] }}</title>
+    <title>{{ $title }} {{ $order['code'] }}</title>
     <style>
         @page { size: {{ $paperWidth }}mm auto; margin: 0; }
         * { box-sizing: border-box; }
@@ -64,9 +69,6 @@
         @if (($options['show_slogan'] ?? false) && filled($shop['sologan'] ?? null))
             <div class="muted">{{ $shop['sologan'] }}</div>
         @endif
-        @if (($options['show_outlet_name'] ?? false) && filled($shop['outlet_name'] ?? null) && ($shop['outlet_name'] ?? null) !== ($shop['name'] ?? null))
-            <div class="muted">{{ $shop['outlet_name'] }}</div>
-        @endif
         @if (($options['show_address'] ?? false) && filled($shop['address'] ?? null))
             <div class="muted">{{ $shop['address'] }}</div>
         @endif
@@ -80,12 +82,15 @@
             <div class="muted">{{ $shop['website_address'] }}</div>
         @endif
         @if (($options['show_vat_no'] ?? false) && filled($shop['vat_reg_no'] ?? null))
-            <div class="muted">VAT/BIN: {{ $shop['vat_reg_no'] }}</div>
+            <div class="muted">{{ $word('label_shop_vat', 'VAT/BIN:') }} {{ $shop['vat_reg_no'] }}</div>
+        @endif
+        @if (filled($options['header_note'] ?? null))
+            <div class="muted">{{ $options['header_note'] }}</div>
         @endif
         @if (filled($options['header_text'] ?? null))
             <div class="muted bold">{{ $options['header_text'] }}</div>
         @endif
-        <div class="title">{{ ($order['is_return'] ?? false) ? 'Refund Receipt' : 'Sales Receipt' }}</div>
+        <div class="title">{{ $title }}</div>
         @if ($reprint)
             <div class="reprint">REPRINT</div>
         @endif
@@ -94,8 +99,11 @@
     <hr class="rule">
 
     <table class="meta">
-        <tr><td>Receipt No</td><td>: <span class="bold">{{ $order['code'] }}</span></td></tr>
-        <tr><td>Date</td><td>: {{ $order['order_date'] }}</td></tr>
+        <tr><td>{{ $word('label_no', 'Receipt No') }}</td><td>: <span class="bold">{{ $order['code'] }}</span></td></tr>
+        <tr><td>{{ $word('label_date', 'Date') }}</td><td>: {{ $order['order_date'] }}</td></tr>
+        @if (($options['show_outlet_name'] ?? false) && filled($shop['outlet_name'] ?? null) && ($shop['outlet_name'] ?? null) !== ($shop['name'] ?? null))
+            <tr><td>{{ $word('label_outlet', 'Outlet') }}</td><td>: {{ $shop['outlet_name'] }}</td></tr>
+        @endif
         @if (filled($order['table_name'] ?? null))
             <tr><td>Table</td><td>: {{ $order['table_name'] }}</td></tr>
         @endif
@@ -106,13 +114,13 @@
             <tr><td>Reason</td><td>: {{ $order['refund_reason'] }}</td></tr>
         @endif
         @if (($options['show_cashier'] ?? false) && filled($order['order_by'] ?? null))
-            <tr><td>Cashier</td><td>: {{ $order['order_by'] }}</td></tr>
+            <tr><td>{{ $word('label_served_by', 'Cashier') }}</td><td>: {{ $order['order_by'] }}</td></tr>
         @endif
         @if (($options['show_customer'] ?? false) && ! $isWalkIn)
-            <tr><td>Customer</td><td>: {{ $contact['name'] }}</td></tr>
-            @if (filled($contact['mobile'] ?? null))
-                <tr><td>Mobile</td><td>: {{ $contact['mobile'] }}</td></tr>
-            @endif
+            <tr><td>{{ $word('label_customer', 'Customer') }}</td><td>: {{ $contact['name'] }}</td></tr>
+        @endif
+        @if (($options['show_customer_mobile'] ?? false) && ! $isWalkIn && filled($contact['mobile'] ?? null))
+            <tr><td>{{ $word('label_mobile', 'Mobile') }}</td><td>: {{ $contact['mobile'] }}</td></tr>
         @endif
     </table>
 
@@ -123,24 +131,26 @@
     <hr class="rule">
 
     <table class="totals">
-        <tr>
-            <td>Subtotal{{ (float) $order['vat_amount'] > 0 ? ' excl. VAT' : '' }} ({{ $order['total_qty'] + 0 }} {{ $order['total_qty'] == 1 ? 'item' : 'items' }})</td>
-            <td>{{ $order['subtotal'] }}</td>
-        </tr>
-        @if ((float) $order['discount_amount'] > 0)
-            <tr><td>Discount</td><td>-{{ $order['discount_amount'] }}</td></tr>
+        @if ($shows('show_total_subtotal'))
+            <tr>
+                <td>{{ $word('label_total_subtotal', 'Subtotal') }}{{ (float) $order['vat_amount'] > 0 ? ' excl. VAT' : '' }} ({{ $order['total_qty'] + 0 }} {{ $order['total_qty'] == 1 ? 'item' : 'items' }})</td>
+                <td>{{ $order['subtotal'] }}</td>
+            </tr>
         @endif
-        @if ((float) $order['vat_amount'] > 0)
-            <tr><td>VAT</td><td>{{ $order['vat_amount'] }}</td></tr>
+        @if ($shows('show_total_discount') && (float) $order['discount_amount'] > 0)
+            <tr><td>{{ $word('label_total_discount', 'Discount') }}</td><td>-{{ $order['discount_amount'] }}</td></tr>
         @endif
-        @if ((float) $order['shipping_charge'] > 0)
+        @if ($shows('show_total_vat') && (float) $order['vat_amount'] > 0)
+            <tr><td>{{ $word('label_total_vat', 'VAT') }}</td><td>{{ $order['vat_amount'] }}</td></tr>
+        @endif
+        @if ($shows('show_total_charges') && (float) $order['shipping_charge'] > 0)
             <tr><td>Delivery charge</td><td>{{ $order['shipping_charge'] }}</td></tr>
         @endif
-        @if ((float) $order['additional_charge'] > 0)
-            <tr><td>{{ $order['additional_charge_details'] ?: 'Additional charge' }}</td><td>{{ $order['additional_charge'] }}</td></tr>
+        @if ($shows('show_total_charges') && (float) $order['additional_charge'] > 0)
+            <tr><td>{{ $order['additional_charge_details'] ?: $word('label_total_charges', 'Additional charge') }}</td><td>{{ $order['additional_charge'] }}</td></tr>
         @endif
-        @if ((float) ($order['rounding_amount'] ?? 0) != 0)
-            <tr><td>Rounding</td><td>{{ $order['rounding_amount'] }}</td></tr>
+        @if ($shows('show_total_rounding') && (float) ($order['rounding_amount'] ?? 0) != 0)
+            <tr><td>{{ $word('label_total_rounding', 'Rounding') }}</td><td>{{ $order['rounding_amount'] }}</td></tr>
         @endif
     </table>
 
@@ -157,7 +167,7 @@
     <hr class="rule-double">
 
     <table class="totals grand">
-        <tr><td>{{ ($order['is_return'] ?? false) ? 'REFUND' : 'TOTAL' }}</td><td>{{ numberFormat($order['net_amount'], true) }}</td></tr>
+        <tr><td>{{ $word('label_total', $isReturn ? 'REFUND' : 'TOTAL') }}</td><td>{{ numberFormat($order['net_amount'], true) }}</td></tr>
     </table>
 
     <hr class="rule">
@@ -170,8 +180,9 @@
         @if ((float) $order['pay_change_amount'] > 0)
             <tr><td>Change</td><td>{{ $order['pay_change_amount'] }}</td></tr>
         @endif
-        @if ((float) $order['due_amount'] > 0)
-            <tr class="bold"><td>{{ ($order['is_return'] ?? false) ? 'Off the amount owed' : 'Due' }}</td><td>{{ $order['due_amount'] }}</td></tr>
+        @if ($shows('show_total_due') && (float) $order['due_amount'] > 0)
+            {{-- A return's due is taken off what is owed: its own words, never the sale's Due. --}}
+            <tr class="bold"><td>{{ $isReturn ? 'Off the amount owed' : $word('label_total_due', 'Due') }}</td><td>{{ $order['due_amount'] }}</td></tr>
             @if (filled($order['due_date'] ?? null))
                 <tr><td>Due date</td><td>{{ $order['due_date'] }}</td></tr>
             @endif
@@ -197,7 +208,14 @@
             <img class="barcode" src="{{ $order['barcode'] }}" alt="{{ $order['code'] }}">
             <div class="muted">{{ $order['code'] }}</div>
         @endif
-        <div class="muted" style="margin-top: 2mm;">Printed {{ now()->format('d M Y h:i A') }} &middot; Powered by Sylloo</div>
+        @if ($options['show_print_time'] ?? false)
+            <div class="muted print-time" style="margin-top: 2mm;">Printed {{ now()->format('d M Y h:i A') }}</div>
+        @endif
+        <div class="muted" @style(['margin-top: 2mm' => ! ($options['show_print_time'] ?? false)])>Powered by Sylloo</div>
+        {{-- The partner who brought the business in (client-branding.md). --}}
+        @if (filled($shop['partner_name'] ?? null))
+            <div class="muted">Partner: {{ $shop['partner_name'] }}</div>
+        @endif
     </div>
 </body>
 </html>

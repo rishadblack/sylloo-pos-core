@@ -25,9 +25,10 @@ use Throwable;
  * `kitchen_note`. Send to kitchen saves the bill and writes one ticket per station for what is new since the last
  * send, in one transaction, so a second press can not send twice ({@see KitchenTickets}); printing follows. A line the
  * kitchen already has comes off only with a reason and the `void` right (or a manager's PIN), and the kitchen gets a
- * CANCEL ticket. The kitchen list shows the tickets with Retry and Reprint. The kitchen printers are this till's
- * stations ({@see KitchenStations}): a printer each (a phone's `bt:`, `usb:` or `net:` target, or none for the receipt
- * printer) and the categories it cooks; a ticket prints through the till's ReceiptPrinter with its station's printer.
+ * CANCEL ticket. The kitchen list shows the tickets with Retry and Reprint. The kitchen stations and the categories
+ * they cook are the ERP's ({@see KitchenStations}); this till picks a printer for each (a phone's `bt:`, `usb:` or
+ * `net:` target, or none for the receipt printer); a ticket prints through the till's ReceiptPrinter with its
+ * station's printer.
  */
 class KitchenDesk
 {
@@ -437,9 +438,10 @@ class KitchenDesk
     }
 
     /**
-     * The kitchen stations of this till as saved (name, printer, categories, default).
+     * The kitchen stations from the ERP (read-only) with this till's printer of each: id, name, printer (null: the
+     * receipt printer), the categories it cooks, default and order.
      *
-     * @return list<array{name: string, printer: ?string, categories: list<string>, default: bool}>
+     * @return list<array{id: string, name: string, printer: ?string, categories: list<string>, default: bool, sort: int}>
      */
     public function stations(): array
     {
@@ -465,89 +467,27 @@ class KitchenDesk
     }
 
     /**
-     * A new station by its name (WithKitchenSettings::addKitchenStation()): named, not twice, at most MAX_STATIONS.
-     *
-     * @throws SaleRefused
+     * This till's printer of a station (by its id): a Windows printer name or a phone target (`bt:`, `usb:`, `net:`);
+     * null or blank prints it on the receipt printer. Whether the station is one of the ERP's. The station itself (name,
+     * categories, default) is set in the ERP.
      */
-    public function addStation(string $name): void
+    public function setStationPrinter(string $stationId, ?string $printer): bool
     {
-        $name = mb_substr(trim($name), 0, 60);
-        $stations = $this->stations();
-
-        if ($name === '') {
-            throw new SaleRefused(__('till.station_name_needed'));
-        }
-
-        if (count($stations) >= KitchenStations::MAX_STATIONS) {
-            throw new SaleRefused(__('till.station_max', ['max' => KitchenStations::MAX_STATIONS]));
-        }
-
-        if (collect($stations)->contains(fn (array $station) => mb_strtolower($station['name']) === mb_strtolower($name))) {
-            throw new SaleRefused(__('till.station_name_taken'));
-        }
-
-        $this->saveStations([...$stations, ['name' => $name, 'printer' => null, 'categories' => [], 'default' => $stations === []]]);
-    }
-
-    public function removeStation(int $index): void
-    {
-        $stations = $this->stations();
-        unset($stations[$index]);
-        $this->saveStations(array_values($stations));
-    }
-
-    /**
-     * A station's printer: a phone target (`bt:`, `usb:`, `net:`); null prints on the receipt printer.
-     */
-    public function setStationPrinter(int $index, ?string $printer): void
-    {
-        $stations = $this->stations();
-
-        if (isset($stations[$index])) {
-            $stations[$index]['printer'] = filled($printer) ? trim((string) $printer) : null;
-            $this->saveStations($stations);
-        }
-    }
-
-    /**
-     * A category the station cooks, ticked or unticked.
-     */
-    public function toggleStationCategory(int $index, string $categoryId): void
-    {
-        $stations = $this->stations();
-
-        if (! isset($stations[$index]) || ! Category::query()->whereKey($categoryId)->exists()) {
-            return;
-        }
-
-        $categories = $stations[$index]['categories'];
-        $stations[$index]['categories'] = in_array($categoryId, $categories, true) ? array_values(array_diff($categories, [$categoryId])) : [...$categories, $categoryId];
-        $this->saveStations($stations);
-    }
-
-    /**
-     * The station that cooks everything no other station takes.
-     */
-    public function makeDefaultStation(int $index): void
-    {
-        $stations = $this->stations();
-
-        if (isset($stations[$index])) {
-            $this->saveStations(array_map(fn (array $station, int $key) => [...$station, 'default' => $key === $index], $stations, array_keys($stations)));
-        }
+        return KitchenStations::setPrinter($stationId, $printer);
     }
 
     public function setFallbackToReceipt(bool $on): void
     {
-        KitchenStations::save($this->stations(), $on);
+        KitchenStations::setFallbackToReceipt($on);
     }
 
     /**
-     * A sample ticket to one station's printer (WithKitchenSettings::testKitchenPrint()). Whether the printer took it.
+     * A sample ticket to one station's printer, by the station's id (WithKitchenSettings::testKitchenPrint()). Whether
+     * the printer took it.
      */
-    public function testPrint(int $index): bool
+    public function testPrint(string $stationId): bool
     {
-        $station = $this->stations()[$index] ?? null;
+        $station = collect($this->stations())->firstWhere('id', $stationId);
 
         if ($station === null) {
             return false;
@@ -608,14 +548,6 @@ class KitchenDesk
         $code = filled($table['bill_id'] ?? null) ? Order::query()->whereKey($table['bill_id'])->value('code') : null;
 
         return filled($code) ? (string) $code : null;
-    }
-
-    /**
-     * @param  list<array<string, mixed>>  $stations
-     */
-    protected function saveStations(array $stations): void
-    {
-        KitchenStations::save($stations, KitchenStations::fallbackToReceipt());
     }
 
     /**

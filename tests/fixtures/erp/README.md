@@ -1,0 +1,1 @@
+Copies of the ERP's shipped receipt options (`sylloo-erp/storage/app/main-resources/invoices/receipts/pos_receipt.json` and `pos_return_receipt.json`); `tests/Feature/ReceiptDesignFixtureTest.php` checks that `ReceiptDesign` maps every id and has the same defaults. Refresh them from the ERP whenever its shipped files change.

@@ -54,8 +54,11 @@ class CustomerCredit
     {
         // Compared with this till's own times, which are kept in the app's time zone.
         $since = $contact->balance_at ? Carbon::parse($contact->balance_at)->setTimezone(config('app.timezone'))->format('Y-m-d H:i:s') : null;
-        $notInBalance = fn (Builder $query) => $query->where(fn (Builder $query) => $query->whereNull('orders.last_sync_at')
-            ->when($since, fn (Builder $query) => $query->orWhere('orders.last_sync_at', '>', $since)));
+        // A customer the office never sent figures for (added on this till) has no balance yet: every sale counts, sent or not.
+        $notInBalance = self::neverChecked($contact)
+            ? fn (Builder $query) => $query
+            : fn (Builder $query) => $query->where(fn (Builder $query) => $query->whereNull('orders.last_sync_at')
+                ->when($since, fn (Builder $query) => $query->orWhere('orders.last_sync_at', '>', $since)));
 
         $local = Order::query()
             ->notDraft()
@@ -67,6 +70,14 @@ class CustomerCredit
             ->value('owed');
 
         return round((float) ($contact->balance ?? 0) + (float) $local, 2);
+    }
+
+    /**
+     * Whether the office never sent this customer's figures (no balance and no time it read them).
+     */
+    public static function neverChecked(Contact $contact): bool
+    {
+        return $contact->balance === null && $contact->balance_at === null;
     }
 
     public function limit(Contact $contact): float

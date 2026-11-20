@@ -149,7 +149,10 @@ class CustomerDesk
     public function duesBook(string $search = '', string $filter = 'all'): array
     {
         $localIds = Order::query()->notDraft()->where('orders.from_office', false)
-            ->whereIn('orders.type', [1, DueCollections::TYPE])->whereNull('orders.last_sync_at')
+            ->whereIn('orders.type', [1, DueCollections::TYPE])
+            // Not sent yet, or sent for a customer the office never sent figures for ({@see CustomerCredit::neverChecked()}).
+            ->where(fn (Builder $query) => $query->whereNull('orders.last_sync_at')
+                ->orWhereIn('orders.contact_id', Contact::query()->whereNull('contacts.balance')->whereNull('contacts.balance_at')->select('contacts.id')))
             ->where('orders.due_amount', '>', 0)->distinct()->pluck('orders.contact_id')->filter()->all();
 
         $rows = $this->customers()

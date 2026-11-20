@@ -46,6 +46,11 @@ class PullStart implements ShouldBeUnique, ShouldQueue
     public const SKIPPED_CACHE_KEY = 'pos.pull.skipped';
 
     /**
+     * When the office last answered a pull (with changes or none): part of the till's "Last synced".
+     */
+    public const ANSWERED_SETTING = 'last_sync_answered_at';
+
+    /**
      * When the ERP last asked for a full pull (`force_pull`): a page of a pull started before it never writes its sync
      * date, so the old cursor can not undo the full pull.
      */
@@ -212,6 +217,8 @@ class PullStart implements ShouldBeUnique, ShouldQueue
 
         if ($response->successful()) {
             self::forgetSkipped();
+            // The office answered the sync: "Last synced" moves even when nothing changed (phone check 2026-11-20).
+            Settings::set(self::ANSWERED_SETTING, now()->toIso8601String());
             $this->dispatchPages($response->json('data.models', []) ?? [], $response->json('data.cursor_paging') === true);
         } elseif (CashierSession::isExpiredReply($response)) {
             CashierSession::expire($ErpApiService->tokenUser());

@@ -129,7 +129,7 @@ class ReturnDesk
 
     /**
      * The sale of the draft as the screen shows it: its number, when it was made, its customer (not the walk-in one)
-     * and its total; null without one.
+     * and its total; null without one. `date` is the moment (`Y-m-d H:i:s`); the screen writes it.
      *
      * @param  array<string, mixed>  $draft
      * @return array{id: string, code: string, date: string, customer: string, total: float}|null
@@ -147,7 +147,7 @@ class ReturnDesk
         return [
             'id' => (string) $sale->id,
             'code' => (string) $sale->code,
-            'date' => $sale->order_date ? $sale->order_date->format('d M Y h:i A') : '',
+            'date' => $sale->order_date ? $sale->order_date->format('Y-m-d H:i:s') : '',
             'customer' => $contact && ! $contact->getAttribute('is_walk_in') ? (string) $contact->name : '',
             'total' => round((float) $sale->net_amount, 2),
         ];

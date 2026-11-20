@@ -187,7 +187,8 @@ class KitchenDesk
     }
 
     /**
-     * The kitchen list: the latest tickets, those that did not print first, with their table, kind, state and error.
+     * The kitchen list: the latest tickets, those that did not print first, with their table, kind, state and error;
+     * `time` is the moment (`Y-m-d H:i:s`), the screen writes it.
      *
      * @return list<array{id: string, number: int, station: string, kind: string, status: string, table: ?string, code: ?string, time: string, lines: int, attempts: int, error: ?string, on_receipt_printer: bool}>
      */
@@ -206,7 +207,7 @@ class KitchenDesk
                 'status' => (string) $ticket->status,
                 'table' => filled($ticket->order?->table_name) ? (string) $ticket->order->table_name : null,
                 'code' => filled($ticket->order?->code) ? (string) $ticket->order->code : null,
-                'time' => $ticket->created_at?->format('H:i') ?? '',
+                'time' => $ticket->created_at?->format('Y-m-d H:i:s') ?? '',
                 'lines' => count((array) $ticket->lines),
                 'attempts' => (int) $ticket->attempts,
                 'error' => filled($ticket->last_error) ? (string) $ticket->last_error : null,

@@ -43,7 +43,8 @@ class SyncDesk
         $state = $this->status->status($cashier, $this->status->connectionStatus(), $counts, $queued);
         $lastPush = Order::max('last_sync_at');
         $lastPull = collect(Settings::get('last_synced_by_model', []) ?? [])->filter()->map(fn ($at) => Carbon::parse($at))->max();
-        $lastSynced = collect([$lastPush ? Carbon::parse($lastPush) : null, $lastPull])->filter()->max();
+        $answered = Settings::get(PullStart::ANSWERED_SETTING);
+        $lastSynced = collect([$lastPush ? Carbon::parse($lastPush) : null, $lastPull, is_string($answered) ? Carbon::parse($answered) : null])->filter()->max();
 
         return [
             'state' => $state,

@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Queue;
 use Rishadblack\SyllooPosCore\Desks\CustomerDesk;
 use Rishadblack\SyllooPosCore\Desks\CustomerRefused;
+use Rishadblack\SyllooPosCore\Desks\HeldOrdersDesk;
 use Rishadblack\SyllooPosCore\Desks\OrdersDesk;
 use Rishadblack\SyllooPosCore\Desks\SaleDesk;
 use Rishadblack\SyllooPosCore\Models\Contact;
@@ -104,6 +105,26 @@ it('keeps the dues book: who owes, overdue first, with this till\'s own Baki sal
         ->and(collect($this->customers->duesBook('jamal')['rows'])->pluck('name')->all())->toBe(['Jamal Uddin']);
 });
 
+it('keeps a customer added on this till in the dues book after the Baki sale is sent, until the office sends figures', function () {
+    $nasrin = $this->customers->add('Nasrin Akter', '01711000999');
+
+    $desk = SaleDesk::forContact((string) $nasrin->id);
+    $desk->add(tillProduct('Oil', 250.0)->id);
+    $order = $desk->completeOnBaki(tillCash(), 0, now()->addDays(7)->toDateString());
+    $order->forceFill(['last_sync_at' => now()])->save();
+
+    $book = $this->customers->duesBook();
+
+    expect(collect($book['rows'])->pluck('name')->all())->toBe(['Nasrin Akter'])
+        ->and($book['total'])->toBe(250.0);
+
+    // The office's figures arrive (they include the sale): counted once, not twice.
+    $this->travel(1)->minutes();
+    Contact::query()->whereKey($nasrin->id)->update(['balance' => 250, 'balance_at' => now()]);
+
+    expect($this->customers->duesBook()['total'])->toBe(250.0);
+});
+
 it('lists today\'s orders with the Not sent, Baki and Held filters', function () {
     $salma = deskCustomer('Salma Begum', '01711000321');
 
@@ -131,4 +152,19 @@ it('lists today\'s orders with the Not sent, Baki and Held filters', function ()
         ->and($orders->counts())->toBe(['all' => 2, 'not_sent' => 1, 'baki' => 1, 'held' => 1])
         ->and(collect($all)->firstWhere('code', $cash->code))->toMatchArray(['state' => 'synced', 'state_text' => __('till.order_synced'), 'kind' => 'sale'])
         ->and(collect($all)->firstWhere('code', $bakiOrder->code))->toMatchArray(['state' => 'pending', 'due' => 1250.0, 'customer' => 'Salma Begum']);
+});
+
+it('gives the screens the moment of an order and a held order, not ready-made date text', function () {
+    $this->travelTo(now()->setTime(14, 5, 0));
+
+    $sale = SaleDesk::forWalkIn();
+    $sale->add(tillProduct('Tea', 50.0)->id);
+    $order = $sale->complete(tillCash(), 50.0);
+
+    $held = SaleDesk::forWalkIn();
+    $held->add(tillProduct('Rice', 100.0)->id);
+    app(HeldOrdersDesk::class)->hold($held);
+
+    expect(collect(app(OrdersDesk::class)->today())->firstWhere('code', $order->code)['time'])->toBe(now()->format('Y-m-d H:i:s'))
+        ->and(app(HeldOrdersDesk::class)->list()[0]['held_at'])->toBe(now()->format('Y-m-d H:i:s'));
 });

@@ -91,7 +91,7 @@ class HeldOrdersDesk
 
     /**
      * The held orders, the last held first, found by the order's number or the customer's name or mobile
-     * (DraftOrderList::render()).
+     * (DraftOrderList::render()). `held_at` is the moment (`Y-m-d H:i:s`); the screen writes it.
      *
      * @return list<array{id: string, code: string, customer: string, mobile: ?string, walk_in: bool, items: int, total: float, paid: float, held_at: string}>
      */
@@ -119,7 +119,7 @@ class HeldOrdersDesk
                 'items' => (int) $order->getAttribute('order_item_count'),
                 'total' => round((float) $order->getAttribute('net_amount'), 2),
                 'paid' => round((float) $order->getAttribute('paid_amount'), 2),
-                'held_at' => $order->getAttribute('updated_at')?->format('d M, H:i') ?? '',
+                'held_at' => $order->getAttribute('updated_at')?->format('Y-m-d H:i:s') ?? '',
             ])->values()->all();
     }
 
@@ -217,6 +217,7 @@ class HeldOrdersDesk
             'additional_charge' => (float) $order->getAttribute('additional_charge') > 0 ? (float) $order->getAttribute('additional_charge') : null,
             'additional_charge_details' => $order->getAttribute('additional_charge_details'),
             'note' => $order->getAttribute('note'),
+            'affiliate_code' => $order->getAttribute('affiliate_code'),
         ];
 
         // The order discount a manager approved before the order was held.

@@ -123,3 +123,10 @@ it('gives the sale screen a line for every answer', function (string $code, stri
     ['affiliate_off', 'warning'],
     ['unchecked', 'muted'],
 ]);
+
+it('says the affiliate lines in the till\'s language', function () {
+    app()->setLocale('bn');
+
+    expect(AffiliateCode::message(['code' => 'found', 'affiliate_code' => 'AVA2026', 'name' => 'Ava Stone'])['text'])->toBe('অ্যাফিলিয়েট: Ava Stone')
+        ->and(AffiliateCode::warningText(['affiliate_code' => 'AVA2026', 'reason' => 'own_order']))->toBe('অ্যাফিলিয়েট কোড AVA2026 ক্রেতার নিজের, তাই অফিস বিক্রিটি অ্যাফিলিয়েট ছাড়া সংরক্ষণ করেছে।');
+});

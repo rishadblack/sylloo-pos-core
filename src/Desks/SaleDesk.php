@@ -14,8 +14,10 @@ use Rishadblack\SyllooPosCore\Models\PaymentMethod;
 use Rishadblack\SyllooPosCore\Models\Product;
 use Rishadblack\SyllooPosCore\Models\User;
 use Rishadblack\SyllooPosCore\Models\Vat;
+use Rishadblack\SyllooPosCore\Services\AffiliateCode;
 use Rishadblack\SyllooPosCore\Services\AuditTrail;
 use Rishadblack\SyllooPosCore\Services\CashRounding;
+use Rishadblack\SyllooPosCore\Services\CouponCode;
 use Rishadblack\SyllooPosCore\Services\CustomerCredit;
 use Rishadblack\SyllooPosCore\Services\ErpApiService;
 use Rishadblack\SyllooPosCore\Services\OrderCalculator;
@@ -139,6 +141,10 @@ class SaleDesk
         'additional_charge' => null,
         'additional_charge_details' => null,
         'note' => null,
+        'affiliate_code' => null,
+        // The coupon typed and the office's answer for it (CouponCode::check(); null: not checked, no discount).
+        'coupon_code' => null,
+        'coupon' => null,
     ];
 
     /**
@@ -1110,7 +1116,8 @@ class SaleDesk
 
         $charges = is_numeric($this->order['additional_charge'] ?? null) ? (float) $this->order['additional_charge'] : 0.0;
 
-        return app(OrderCalculator::class)->calculate($lines, $this->validDiscount(), $charges);
+        // The coupon's discount after the cashier's own, as the office works it out (CouponCode::amounts()).
+        return CouponCode::amounts($lines, $this->validDiscount(), $charges, $this->couponCheck());
     }
 
     /**
@@ -1288,6 +1295,54 @@ class SaleDesk
     {
         $note = trim((string) $note);
         $this->order['note'] = $note === '' ? null : $note;
+    }
+
+    /**
+     * The affiliate code the cashier typed (Services\AffiliateCode), normalised; empty for none. Optional and never a
+     * reason to stop the sale: the office links the sale to the affiliate or answers a warning.
+     */
+    public function setAffiliateCode(?string $code): void
+    {
+        $this->order['affiliate_code'] = AffiliateCode::normalize($code);
+    }
+
+    /**
+     * The coupon the cashier typed (Services\CouponCode) and the office's answer for it ({@see CouponCode::check()}),
+     * or none. Only a `found` answer for this very code takes a discount off; without an answer (offline) the code is
+     * kept and sent with the sale. Never a reason to stop the sale.
+     *
+     * @param  array<string, mixed>|null  $check
+     */
+    public function setCoupon(?string $code, ?array $check = null): void
+    {
+        $code = CouponCode::normalize($code);
+        $this->order['coupon_code'] = $code;
+        $answered = $check['coupon_code'] ?? null;
+        $this->order['coupon'] = $code !== null && $check !== null && ($answered === null || mb_strtolower((string) $answered) === mb_strtolower($code)) ? $check : null;
+    }
+
+    /**
+     * The office's answer for the coupon typed, or null (no coupon, or not checked).
+     *
+     * @return array<string, mixed>|null
+     */
+    public function couponCheck(): ?array
+    {
+        return filled($this->order['coupon_code'] ?? null) && is_array($this->order['coupon'] ?? null) ? $this->order['coupon'] : null;
+    }
+
+    /**
+     * The line the sale screen shows for the coupon ({@see CouponCode::message()}), or null without a coupon.
+     *
+     * @return array{tone: string, text: string}|null
+     */
+    public function couponMessage(): ?array
+    {
+        if (blank($this->order['coupon_code'] ?? null)) {
+            return null;
+        }
+
+        return CouponCode::message($this->couponCheck() ?? ['code' => CouponCode::UNCHECKED, 'coupon_code' => $this->order['coupon_code']], $this->amounts());
     }
 
     /**
@@ -1857,6 +1912,9 @@ class SaleDesk
             'discount_approved_by' => $discount !== null && $this->discountIsApproved($discount) ? $this->order['discount_approved_by'] : null,
             'additional_charge_details' => $this->order['additional_charge_details'] ?? null,
             'note' => $this->order['note'] ?? null,
+            'affiliate_code' => $this->order['affiliate_code'] ?? null,
+            'coupon_code' => $this->order['coupon_code'] ?? null,
+            'coupon_discount' => $this->amounts($pricedLines)['coupon_discount'] ?? 0.0,
             // An exchange: the return whose refund is one of the payments.
             'exchange_return_id' => collect($payments)->contains(fn (array $payment) => ! empty($payment['exchange'])) ? $this->exchangeReturnId : null,
             // A restaurant's sale: its mode, the table whose bill it pays, the split bill a share leaves.
@@ -1887,6 +1945,9 @@ class SaleDesk
             'discount_approved_by' => $discount !== null && $this->discountIsApproved($discount) ? $this->order['discount_approved_by'] : null,
             'additional_charge_details' => $this->order['additional_charge_details'] ?? null,
             'note' => $this->order['note'] ?? null,
+            'affiliate_code' => $this->order['affiliate_code'] ?? null,
+            'coupon_code' => $this->order['coupon_code'] ?? null,
+            'coupon_discount' => $this->amounts($pricedLines)['coupon_discount'] ?? 0.0,
             'sale_mode' => $this->restaurant['sale_mode'],
             'table' => $this->restaurant['table'],
         ];

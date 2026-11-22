@@ -110,7 +110,8 @@ class AffiliateCode
     }
 
     /**
-     * The line the sale screen shows under the code, in plain words, with its tone (`success`, `warning`, `muted`).
+     * The line the sale screen shows under the code, in the till's words (`till.affiliate_*`, en and bn), with its tone
+     * (`success`, `warning`, `muted`).
      *
      * @param  array{code: string, affiliate_code: ?string, name: ?string}  $result
      * @return array{tone: string, text: string}
@@ -118,11 +119,11 @@ class AffiliateCode
     public static function message(array $result): array
     {
         return match ($result['code']) {
-            self::FOUND => ['tone' => 'success', 'text' => filled($result['name']) ? 'Affiliate: '.$result['name'] : 'Affiliate code found.'],
-            self::OWN_ORDER => ['tone' => 'warning', 'text' => 'This is the customer\'s own code. The sale is saved without an affiliate.'],
-            self::NOT_FOUND => ['tone' => 'warning', 'text' => 'The office does not know this code. The sale is saved without an affiliate.'],
-            self::OFF => ['tone' => 'warning', 'text' => 'This business does not use affiliate codes. The sale is saved without an affiliate.'],
-            default => ['tone' => 'muted', 'text' => 'Not checked (offline). The code is sent with the sale and checked by the office.'],
+            self::FOUND => ['tone' => 'success', 'text' => filled($result['name']) ? __('till.affiliate_found', ['name' => $result['name']]) : __('till.affiliate_found_no_name')],
+            self::OWN_ORDER => ['tone' => 'warning', 'text' => __('till.affiliate_own_order')],
+            self::NOT_FOUND => ['tone' => 'warning', 'text' => __('till.affiliate_not_found')],
+            self::OFF => ['tone' => 'warning', 'text' => __('till.affiliate_off')],
+            default => ['tone' => 'muted', 'text' => __('till.affiliate_unchecked')],
         };
     }
 
@@ -134,11 +135,9 @@ class AffiliateCode
     public static function warningText(array $warning): string
     {
         $code = self::normalize($warning['affiliate_code'] ?? null);
-        $named = $code !== null ? "The affiliate code {$code}" : 'The affiliate code';
+        $key = ($warning['reason'] ?? null) === self::OWN_ORDER ? 'till.affiliate_warning_own' : 'till.affiliate_warning_unknown';
 
-        return ($warning['reason'] ?? null) === self::OWN_ORDER
-            ? "{$named} is the customer's own, so the office saved the sale without an affiliate."
-            : "{$named} was not used by the office; the sale was saved without an affiliate.";
+        return $code !== null ? __($key, ['code' => $code]) : __($key.'_no_code');
     }
 
     /**

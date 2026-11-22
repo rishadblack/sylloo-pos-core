@@ -6,7 +6,9 @@ use Illuminate\Support\Facades\DB;
 use Rishadblack\SyllooPosCore\Jobs\PushErpJob;
 use Rishadblack\SyllooPosCore\Models\Order;
 use Rishadblack\SyllooPosCore\Models\Shift;
+use Rishadblack\SyllooPosCore\Services\AffiliateCode;
 use Rishadblack\SyllooPosCore\Services\AuditTrail;
+use Rishadblack\SyllooPosCore\Services\CouponCode;
 use Rishadblack\SyllooPosCore\Services\SaleChain;
 use Rishadblack\SyllooPosCore\Services\TableBills;
 use Rishadblack\SyllooPosCore\Support\RestaurantMode;
@@ -30,6 +32,8 @@ use RuntimeException;
  * - `payments`: `payment_method_id`, `amount`, `charge`, `charge_amount`, `net_amount`, `ref`, `card_last4`,
  *   `store_credit`;
  * - `exchange_return_id`: the return whose refund pays it (an exchange), or null;
+ * - `affiliate_code`: the affiliate code the cashier typed (optional, kept normalised by AffiliateCode::normalize());
+ * - `coupon_code` and `coupon_discount`: the coupon the cashier typed and the discount the till took for it (CouponCode);
  * - a restaurant's sale (SaleDesk::withRestaurant()): `sale_mode` (dine-in or takeaway; none given is takeaway on a
  *   restaurant's till, nothing on a shop's), `table` (an open table's bill: `bill_id`, `table_id`, `name`,
  *   `opened_by`, `opened_at`, `guest_count`) and `share` (a paid share of a split bill: `source_id`, `taken`,
@@ -43,7 +47,7 @@ use RuntimeException;
 class CompleteSale
 {
     /**
-     * @param  array{desktop_pos_id: string, contact_id: string, cashier_id: ?string, totals: array<string, float|int>, lines: list<array<string, mixed>>, payments: list<array<string, mixed>>, due_date?: ?string, discount?: ?string, discount_approved_by?: ?string, additional_charge_details?: ?string, note?: ?string, exchange_return_id?: ?string, sale_mode?: ?string, table?: ?array<string, mixed>, share?: ?array<string, mixed>}  $sale
+     * @param  array{desktop_pos_id: string, contact_id: string, cashier_id: ?string, totals: array<string, float|int>, lines: list<array<string, mixed>>, payments: list<array<string, mixed>>, due_date?: ?string, discount?: ?string, discount_approved_by?: ?string, additional_charge_details?: ?string, note?: ?string, affiliate_code?: ?string, coupon_code?: ?string, coupon_discount?: float|int|null, exchange_return_id?: ?string, sale_mode?: ?string, table?: ?array<string, mixed>, share?: ?array<string, mixed>}  $sale
      */
     public function handle(array $sale): Order
     {
@@ -96,6 +100,9 @@ class CompleteSale
                 'additional_charge' => $totals['total_additional_charge'],
                 'additional_charge_details' => $sale['additional_charge_details'] ?? null,
                 'note' => $sale['note'] ?? null,
+                'affiliate_code' => AffiliateCode::normalize($sale['affiliate_code'] ?? null),
+                'coupon_code' => CouponCode::normalize($sale['coupon_code'] ?? null),
+                'coupon_discount' => CouponCode::normalize($sale['coupon_code'] ?? null) !== null ? round(max(0.0, (float) ($sale['coupon_discount'] ?? 0)), 2) : null,
                 'due_date' => null,
                 'subtotal' => $positive('total_subtotal'),
                 'discount' => $sale['discount'] ?? null,
@@ -218,6 +225,11 @@ class CompleteSale
             'additional_charge' => $totals['total_additional_charge'],
             'additional_charge_details' => $sale['additional_charge_details'] ?? null,
             'note' => $sale['note'] ?? null,
+            // The affiliate code the cashier typed (AffiliateCode): sent with the sale, never a reason to stop it.
+            'affiliate_code' => AffiliateCode::normalize($sale['affiliate_code'] ?? null),
+            // The coupon and the discount the till took for it (CouponCode): sent with the sale, never a reason to stop it.
+            'coupon_code' => CouponCode::normalize($sale['coupon_code'] ?? null),
+            'coupon_discount' => CouponCode::normalize($sale['coupon_code'] ?? null) !== null ? round(max(0.0, (float) ($sale['coupon_discount'] ?? 0)), 2) : null,
             // An exchange: the sale paid with the refund of its return (printed on one receipt).
             'exchange_return_id' => $sale['exchange_return_id'] ?? null,
             // A Baki sale's due date (SaleDesk::completeOnBaki()); none when nothing is owed.

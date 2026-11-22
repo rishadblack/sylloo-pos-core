@@ -31,4 +31,22 @@ return [
         'images' => 'images',
         'default' => 'default',
     ],
+
+    /*
+     * The business currency (ISO code). BDT (and a till in Bangla) groups amounts in lakh and crore (1,23,456.00), any
+     * other currency western (123,456.00); Support\TillNumbers.
+     */
+    'currency' => env('SYLLOO_POS_CURRENCY', 'BDT'),
+
+    /*
+     * Where the till's calls go (decentralised tenant, regional-servers-plan.md D8; Support\BusinessAddress). Activation
+     * goes to the portal's door `<portal_url>/device/v1/activate` (404 there: today's central ERP `erp.base_url`); after
+     * it every call goes to the business's own `host_url` the office names. `portal_url` unset: the production portal
+     * (https://sylloo.eu) when the till talks to the production ERP (https://sylloo.app), else none; empty: none.
+     * In production the business address and socket must be https on one of `business_domains` (or a subdomain).
+     */
+    'addresses' => [
+        'portal_url' => env('SYLLOO_PORTAL_URL'),
+        'business_domains' => array_values(array_filter(array_map('trim', explode(',', (string) env('SYLLOO_BUSINESS_DOMAINS', 'sylloo.app,sylloo.dev,sylloo.eu'))))),
+    ],
 ];

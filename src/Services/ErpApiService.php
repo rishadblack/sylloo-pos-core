@@ -50,6 +50,23 @@ class ErpApiService extends DeviceApi
     }
 
     /**
+     * Whether the office knows an affiliate code (`affiliate-check`), for the sale's customer when one is picked.
+     */
+    public function affiliateCheck(string $code, ?string $contactId = null): Response
+    {
+        return $this->api->postOnce('/v1/affiliate-check', array_filter(['code' => $code, 'contact_id' => $contactId], 'filled'), ApiService::INTERACTIVE_TIMEOUT_SECONDS);
+    }
+
+    /**
+     * Whether the office takes a coupon (`coupon-check`): its discount and order limits, for the sale's customer when
+     * one is picked and the sale's value now.
+     */
+    public function couponCheck(string $code, ?string $contactId = null, ?float $orderValue = null): Response
+    {
+        return $this->api->postOnce('/v1/coupon-check', array_filter(['code' => $code, 'contact_id' => $contactId, 'order_value' => $orderValue === null ? null : round($orderValue, 2)], fn ($value) => $value !== null && $value !== ''), ApiService::INTERACTIVE_TIMEOUT_SECONDS);
+    }
+
+    /**
      * A sale of this outlet (any of its tills) by its receipt number, to return items of it.
      */
     public function saleLookup(string $code): Response

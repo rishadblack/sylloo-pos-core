@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
+use Rishadblack\SyllooPosCore\Services\AffiliateCode;
+use Rishadblack\SyllooPosCore\Services\CouponCode;
 use Rishadblack\SyllooPosCore\Services\SyncErrorLog;
 
 class Order extends Model
@@ -306,7 +308,7 @@ class Order extends Model
     /**
      * One warning the ERP answered for a kept sale, in plain words, or null for one the cashier does not need.
      *
-     * @param  array{code?: string, product_id?: ?string, unit_id?: ?string, replaced_by?: ?string}  $warning
+     * @param  array{code?: string, product_id?: ?string, unit_id?: ?string, replaced_by?: ?string, affiliate_code?: ?string, reason?: ?string}  $warning
      */
     public static function warningText(array $warning): ?string
     {
@@ -316,6 +318,10 @@ class Order extends Model
         return match ((string) ($warning['code'] ?? '')) {
             'unit_replaced' => self::unitReplacedText($item, $warning),
             'warehouse_replaced' => "{$item} was taken from another warehouse of the shop at the office.",
+            // An affiliate code the office could not use: the sale was kept without an affiliate.
+            AffiliateCode::WARNING => AffiliateCode::warningText($warning),
+            // A coupon the office could not use: the sale kept the discount the till gave, without the coupon.
+            CouponCode::WARNING => CouponCode::warningText($warning),
             default => null,
         };
     }

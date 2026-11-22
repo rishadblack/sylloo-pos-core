@@ -4,6 +4,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use Rishadblack\SyllooPosCore\Desks\ShiftDesk;
 use Rishadblack\SyllooPosCore\Jobs\RegisterSync;
 use Rishadblack\SyllooPosCore\Models\Shift;
 use Rishadblack\SyllooPosCore\Models\User;
@@ -168,4 +169,47 @@ it('takes a close answered as already closed, with its handover, after a lost re
     expect($shift->fresh())
         ->register_status->toBe(RegisterSync::CLOSED)
         ->handover_account->toBe('Main Office Cash');
+});
+
+it('tells the cashier to hand the cash over by hand when the office has no register for the till', function (string $status) {
+    $shift = handoverShift(['register_status' => $status, 'register_message' => null, 'cash_register_session_id' => null]);
+    $amount = numberFormat(1000, true);
+
+    expect(app(ShiftDesk::class)->closedSentence($shift))
+        ->toContain(__('shift.handover_by_hand', ['amount' => $amount]))
+        ->not->toContain(__('shift.handover_waiting', ['amount' => $amount]))
+        ->and(app(ShiftRegister::class)->previousShiftNotice())
+        ->toBe(__('shift.previous_shift', ['number' => 1, 'message' => __('shift.handover_by_hand', ['amount' => $amount])]));
+})->with([RegisterSync::NO_REGISTER, RegisterSync::REFUSED]);
+
+it('keeps the no-register answer in the till language', function () {
+    $shift = handoverShift(['register_status' => RegisterSync::TO_OPEN, 'closed_at' => null, 'cash_register_session_id' => null]);
+    app()->setLocale('bn');
+    Http::fake(['*/v1/register/open' => Http::response(['code' => 'register_not_found', 'message' => 'No register.'], 404)]);
+
+    (new RegisterSync)->handle();
+
+    expect($shift->fresh()->register_status)->toBe(RegisterSync::NO_REGISTER)
+        ->and($shift->fresh()->register_message)->toBe(__('shift.register_none'))
+        ->and(app(ShiftRegister::class)->registerLine($shift->fresh()))->toStartWith('অফিসে');
+});
+
+it('shows the office register line for every register state', function (string $status, ?string $message, string $line) {
+    $shift = handoverShift(['register_status' => $status, 'register_message' => $message]);
+
+    expect(app(ShiftRegister::class)->registerLine($shift))->toBe($line);
+})->with([
+    'open' => [RegisterSync::OPEN, null, 'Office register open.'],
+    'open with a note' => [RegisterSync::OPEN, 'Carries on.', 'Office register open. Carries on.'],
+    'to open' => [RegisterSync::TO_OPEN, null, 'The office register opens when the till is online.'],
+    'no register, old English note' => [RegisterSync::NO_REGISTER, 'Old text.', "The office has no cash register for this till. The shift is kept here; cash in and out go to the shop's cash account."],
+    'closed' => [RegisterSync::CLOSED, null, 'Office register closed.'],
+    'refused' => [RegisterSync::REFUSED, 'The office did not open the register.', 'The office did not open the register.'],
+]);
+
+it('says the handover amount in the digits of the till language', function () {
+    handoverShift(['register_status' => RegisterSync::NO_REGISTER, 'cash_register_session_id' => null]);
+    app()->setLocale('bn');
+
+    expect(app(ShiftRegister::class)->previousShiftNotice())->toContain('১,০০০.০০')->not->toContain('1,000');
 });

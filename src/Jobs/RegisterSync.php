@@ -109,7 +109,7 @@ class RegisterSync implements ShouldBeUnique, ShouldQueue
             $this->code($response) === 'register_already_open' && $this->sessionHeldByAnotherShift($shift, (string) $response->json('data.session.id')) => $shift->forceFill(['register_message' => 'Waiting for the previous shift to close the register in the office.'])->save(),
             // Opened before (a reply that was lost, or on the web): this shift goes on in that session.
             $this->code($response) === 'register_already_open' && filled($response->json('data.session.id')) => $this->opened($shift, $response, 'The register was already open in the office; this shift carries on in that session.'),
-            $this->code($response) === 'register_not_found' => $shift->forceFill(['register_status' => self::NO_REGISTER, 'register_message' => "The office has no cash register for this till. The shift is kept here; cash in and out go to the shop's cash account."])->save(),
+            $this->code($response) === 'register_not_found' => $shift->forceFill(['register_status' => self::NO_REGISTER, 'register_message' => __('shift.register_none')])->save(),
             in_array($this->code($response), ['not_allowed', 'refused', 'invalid'], true) => $shift->forceFill(['register_status' => self::REFUSED, 'register_message' => $this->message($response, 'The office did not open the register.')])->save(),
             // outlet_not_set, a server error: tried again later.
             default => null,

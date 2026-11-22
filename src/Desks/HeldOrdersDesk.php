@@ -218,6 +218,7 @@ class HeldOrdersDesk
             'additional_charge_details' => $order->getAttribute('additional_charge_details'),
             'note' => $order->getAttribute('note'),
             'affiliate_code' => $order->getAttribute('affiliate_code'),
+            'coupon_code' => $order->getAttribute('coupon_code'),
         ];
 
         // The order discount a manager approved before the order was held.

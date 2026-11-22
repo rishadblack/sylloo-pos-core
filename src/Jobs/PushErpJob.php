@@ -598,6 +598,18 @@ class PushErpJob implements ShouldQueue
         // Only a restaurant's till sends these; a shop's sale goes up as it always did.
         $order = array_filter($order, fn (mixed $value, string $field) => $value !== null || ! in_array($field, self::RESTAURANT_FIELDS, true), ARRAY_FILTER_USE_BOTH);
 
+        // The affiliate code goes up only with a sale that has one (erp: affiliate.md AF5; a return copies its sale's).
+        if ($Order->affiliate_code === null || (int) $Order->type !== 1) {
+            unset($order['affiliate_code']);
+        }
+
+        // The coupon and the discount the till took for it (CouponCode), only with a sale that has one.
+        if ($Order->getAttribute('coupon_code') === null || (int) $Order->type !== 1) {
+            unset($order['coupon_code'], $order['coupon_discount']);
+        } else {
+            $order['coupon_discount'] = round((float) $Order->getAttribute('coupon_discount'), 2);
+        }
+
         if (filled($Order->dining_table_id)) {
             $order['pos_table_id'] = $Order->dining_table_id;
         }

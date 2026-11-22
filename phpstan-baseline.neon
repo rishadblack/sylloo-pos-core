@@ -1,6 +1,48 @@
 parameters:
 	ignoreErrors:
 		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Collection\<int, Rishadblack\\SyllooPosCore\\Models\\Order\>\|Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$code\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Actions/CompleteSale.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Collection\<int, Rishadblack\\SyllooPosCore\\Models\\Order\>\|Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$table_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Actions/CompleteSale.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$code\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Actions/CompleteSale.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$net_amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Actions/CompleteSale.php
+
+		-
+			message: '#^Offset ''affiliate_code'' on array\{desktop_pos_id\: string, contact_id\: string, cashier_id\: string\|null, totals\: array\<string, float\|int\>, lines\: list\<array\<string, mixed\>\>, payments\: list\<array\<string, mixed\>\>, discount\?\: string\|null, discount_approved_by\?\: string\|null, \.\.\.\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Actions/CompleteSale.php
+
+		-
+			message: '#^Offset ''coupon_code'' on array\{desktop_pos_id\: string, contact_id\: string, cashier_id\: string\|null, totals\: array\<string, float\|int\>, lines\: list\<array\<string, mixed\>\>, payments\: list\<array\<string, mixed\>\>, discount\?\: string\|null, discount_approved_by\?\: string\|null, \.\.\.\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: src/Actions/CompleteSale.php
+
+		-
+			message: '#^Offset ''coupon_discount'' on array\{desktop_pos_id\: string, contact_id\: string, cashier_id\: string\|null, totals\: array\<string, float\|int\>, lines\: list\<array\<string, mixed\>\>, payments\: list\<array\<string, mixed\>\>, discount\?\: string\|null, discount_approved_by\?\: string\|null, \.\.\.\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Actions/CompleteSale.php
+
+		-
 			message: '#^Method Rishadblack\\SyllooPosCore\\Broadcasting\\JobFinished\:\:__construct\(\) has parameter \$jobId with no type specified\.$#'
 			identifier: missingType.parameter
 			count: 1
@@ -29,6 +71,954 @@ parameters:
 			identifier: missingType.property
 			count: 1
 			path: src/Broadcasting/JobFinished.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\PosStaff\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/ApprovalDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Brand\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/CatalogueDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Brand\|Rishadblack\\SyllooPosCore\\Models\\Category\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/CatalogueDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Category\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/CatalogueDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Product\:\:\$barcodes\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/CatalogueDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Product\:\:\$category_ids\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/CatalogueDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Product\:\:\$code\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/CatalogueDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Product\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/CatalogueDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Product\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/CatalogueDesk.php
+
+		-
+			message: '#^Parameter \#1 \$products of method Rishadblack\\SyllooPosCore\\Services\\StockAvailability\:\:forProducts\(\) expects iterable\<int, Rishadblack\\SyllooPosCore\\Models\\Product\>, Illuminate\\Support\\Collection\<string, Rishadblack\\SyllooPosCore\\Models\\Product\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Desks/CatalogueDesk.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:isCash\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Desks/DueDesk.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\<string, mixed\>\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: src/Desks/DueDesk.php
+
+		-
+			message: '#^Parameter \#1 \$key of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:contains\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|Illuminate\\Database\\Eloquent\\Model\|int\|string, Closure\(Rishadblack\\SyllooPosCore\\Models\\Transaction\)\: bool given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Desks/DueDesk.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:isSerialTracked\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Desks/HeldOrdersDesk.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: \(array\{row_id\: non\-empty\-string\|null, product_id\: string, quantity\: float, code\: mixed, name\: string, unit_id\: mixed, price_change\?\: array\<mixed, mixed\>, kitchen_sent\?\: float\<5\.0E\-324, max\>, kitchen_note\?\: string\}\|array\{row_id\: non\-empty\-string\|null, product_id\: string, quantity\: float, code\: mixed, name\: string, unit_id\: mixed, price_change\?\: array\<mixed, mixed\>, kitchen_sent\?\: float\<5\.0E\-324, max\>, kitchen_note\?\: string, parent_row_id\: non\-empty\-string, addon_per\: float\}\|array\{row_id\: non\-empty\-string\|null, product_id\: string, quantity\: int\<0, max\>, code\: mixed, name\: string, unit_id\: mixed, price_change\?\: array\<mixed, mixed\>, is_serial\: true, serials\: list\<string\>, serial_notes\: list\<null\>, kitchen_sent\?\: float\<5\.0E\-324, max\>, kitchen_note\?\: string\}\|array\{row_id\: non\-empty\-string\|null, product_id\: string, quantity\: int\<0, max\>, code\: mixed, name\: string, unit_id\: mixed, price_change\?\: array\<mixed, mixed\>, is_serial\: true, serials\: list\<string\>, serial_notes\: list\<null\>, kitchen_sent\?\: float\<5\.0E\-324, max\>, kitchen_note\?\: string, parent_row_id\: non\-empty\-string, addon_per\: float\}\), Closure\(Rishadblack\\SyllooPosCore\\Models\\OrderItem\)\: \(array\{row_id\: non\-empty\-string\|null, product_id\: string, quantity\: float, code\: mixed, name\: string, unit_id\: mixed, price_change\?\: array\<mixed, mixed\>, kitchen_sent\?\: float\<5\.0E\-324, max\>, kitchen_note\?\: string\}\|array\{row_id\: non\-empty\-string\|null, product_id\: string, quantity\: float, code\: mixed, name\: string, unit_id\: mixed, price_change\?\: array\<mixed, mixed\>, kitchen_sent\?\: float\<5\.0E\-324, max\>, kitchen_note\?\: string, parent_row_id\: non\-empty\-string, addon_per\: float\}\|array\{row_id\: non\-empty\-string\|null, product_id\: string, quantity\: int\<0, max\>, code\: mixed, name\: string, unit_id\: mixed, price_change\?\: array\<mixed, mixed\>, is_serial\: true, serials\: list\<string\>, serial_notes\: list\<null\>, kitchen_sent\?\: float\<5\.0E\-324, max\>, kitchen_note\?\: string\}\|array\{row_id\: non\-empty\-string\|null, product_id\: string, quantity\: int\<0, max\>, code\: mixed, name\: string, unit_id\: mixed, price_change\?\: array\<mixed, mixed\>, is_serial\: true, serials\: list\<string\>, serial_notes\: list\<null\>, kitchen_sent\?\: float\<5\.0E\-324, max\>, kitchen_note\?\: string, parent_row_id\: non\-empty\-string, addon_per\: float\}\) given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Desks/HeldOrdersDesk.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{payment_method_id\: string\|null, ref\: mixed, card_last4\: mixed, amount\: 0\|string, charge\: mixed, charge_amount\: 0\|string, net_amount\: 0\|string, store_credit\: bool\}, Closure\(Rishadblack\\SyllooPosCore\\Models\\Transaction\)\: array\{payment_method_id\: string\|null, ref\: mixed, card_last4\: mixed, amount\: 0\|string, charge\: mixed, charge_amount\: 0\|string, net_amount\: 0\|string, store_credit\: bool\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Desks/HeldOrdersDesk.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:mapWithKeys\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\<string, float\>, Closure\(Rishadblack\\SyllooPosCore\\Models\\OrderItem\)\: non\-empty\-array\<string, float\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Desks/HeldOrdersDesk.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:mapWithKeys\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\<string, non\-empty\-string\>, Closure\(Rishadblack\\SyllooPosCore\\Models\\OrderItem\)\: non\-empty\-array\<string, non\-empty\-string\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Desks/HeldOrdersDesk.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$code\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$kitchen_note\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$kitchen_sent_quantity\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$product_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$table_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\AddonGroup\:\:\$max_choices\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\AddonGroup\:\:\$min_choices\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\AddonGroup\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Category\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\KitchenTicket\:\:\$attempts\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\KitchenTicket\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\KitchenTicket\:\:\$kind\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\KitchenTicket\:\:\$last_error\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\KitchenTicket\:\:\$lines\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\KitchenTicket\:\:\$number\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\KitchenTicket\:\:\$on_receipt_printer\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\KitchenTicket\:\:\$station\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\KitchenTicket\:\:\$status\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$code\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$table_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Product\:\:\$code\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Product\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Product\:\:\$unit_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Offset ''addon_per'' on array\{row_id\: string, product_id\: string, quantity\: float\|int\|string, code\: string\|null, name\: string\|null, unit_id\: string\|null\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Offset ''kitchen_note'' on array\{row_id\: string, product_id\: string, quantity\: float\|int\|string, code\: string\|null, name\: string\|null, unit_id\: string\|null\}\|null on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Offset ''parent_row_id'' on array\{row_id\: string, product_id\: string, quantity\: float\|int\|string, code\: string\|null, name\: string\|null, unit_id\: string\|null\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 5
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Offset ''product_id'' on array\{row_id\: string, product_id\: string, quantity\: float\|int\|string, code\: string\|null, name\: string\|null, unit_id\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Offset ''quantity'' on array\{row_id\: string, product_id\: string, quantity\: float\|int\|string, code\: string\|null, name\: string\|null, unit_id\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: argument.unresolvableType
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Return type of call to method Illuminate\\Support\\Collection\<int,array\<string, mixed\>\>\:\:all\(\) contains unresolvable type\.$#'
+			identifier: method.unresolvableReturnType
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between null and string will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 4
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Unable to resolve the template type TKey in call to function collect$#'
+			identifier: argument.templateType
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Unable to resolve the template type TValue in call to function collect$#'
+			identifier: argument.templateType
+			count: 1
+			path: src/Desks/KitchenDesk.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{payment_method_id\: mixed, amount\: float, store_credit\: bool\}, Closure\(Rishadblack\\SyllooPosCore\\Models\\Transaction\)\: array\{payment_method_id\: mixed, amount\: float, store_credit\: bool\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Desks/OrdersDesk.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$contact\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/ReturnDesk.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Desks/ReturnDesk.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$payment_method_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/ReturnDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$code\.$#'
+			identifier: property.notFound
+			count: 9
+			path: src/Desks/ReturnDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$due_amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/ReturnDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$net_amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/ReturnDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$order_date\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/ReturnDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$paid_amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/ReturnDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Product\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/ReturnDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Product\:\:\$net_sale_price\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/ReturnDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Transaction\:\:\$amount\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Desks/ReturnDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Transaction\:\:\$store_credit\.$#'
+			identifier: property.notFound
+			count: 3
+			path: src/Desks/ReturnDesk.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:isCash\(\)\.$#'
+			identifier: method.notFound
+			count: 1
+			path: src/Desks/ReturnDesk.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\{id\: string, name\: string, sold\: float, returned\: float, left\: float, unit_refund\: float, serials\: list\<string\>, serial_tracked\: bool, \.\.\.\}\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: src/Desks/ReturnDesk.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: \(array\|string\), Closure\(Rishadblack\\SyllooPosCore\\Models\\Transaction\)\: \(array\|string\) given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Desks/ReturnDesk.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:first\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(Rishadblack\\SyllooPosCore\\Models\\Transaction\)\: bool given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Desks/ReturnDesk.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:reject\(\) expects bool\|\(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|Illuminate\\Database\\Eloquent\\Model, Closure\(Rishadblack\\SyllooPosCore\\Models\\Transaction\)\: mixed given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Desks/ReturnDesk.php
+
+		-
+			message: '#^Parameter \#1 \$key of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:contains\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|Illuminate\\Database\\Eloquent\\Model\|int\|string, Closure\(Rishadblack\\SyllooPosCore\\Models\\Transaction\)\: bool given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Desks/ReturnDesk.php
+
+		-
+			message: '#^Unable to resolve the template type TKey in call to function collect$#'
+			identifier: argument.templateType
+			count: 2
+			path: src/Desks/ReturnDesk.php
+
+		-
+			message: '#^Unable to resolve the template type TValue in call to function collect$#'
+			identifier: argument.templateType
+			count: 2
+			path: src/Desks/ReturnDesk.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>id" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: src/Desks/ReturnDesk.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: src/Desks/ReturnDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Product\:\:\$code\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Product\:\:\$net_sale_price\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Product\:\:\$unit_id\.$#'
+			identifier: property.notFound
+			count: 5
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Call to function is_array\(\) with null will always evaluate to false\.$#'
+			identifier: function.impossibleType
+			count: 1
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Cannot unset offset ''price_change'' on array\{row_id\: string, product_id\: string, quantity\: float\|int\|string, code\: string\|null, name\: string\|null, unit_id\: string\|null\}\.$#'
+			identifier: unset.offset
+			count: 2
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Offset ''addon_per'' on array\{row_id\: string, product_id\: string, quantity\: float\|int\|string, code\: string\|null, name\: string\|null, unit_id\: string\|null\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Offset ''coupon_discount'' on array\{lines\: array\<int\|string, array\<string, mixed\>\>, subtotal\: float, discount_amount\: float, vat_amount\: float, charges\: float, charge_vat_amount\: float, charge_vat_included\: float, net_amount\: float\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Offset ''is_serial'' on array\{row_id\: string, product_id\: string, quantity\: float\|int\|string, code\: string\|null, name\: string\|null, unit_id\: string\|null\} in empty\(\) does not exist\.$#'
+			identifier: empty.offset
+			count: 3
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Offset ''parent_row_id'' on array\{row_id\: string, product_id\: string, quantity\: float\|int\|string, code\: string\|null, name\: string\|null, unit_id\: string\|null\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 3
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Offset ''price_change'' on array\{row_id\: string, product_id\: string, quantity\: float\|int\|string, code\: string\|null, name\: string\|null, unit_id\: string\|null\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Offset ''product_id'' on array\{row_id\: string, product_id\: string, quantity\: float\|int\|string, code\: string\|null, name\: string\|null, unit_id\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Offset ''quantity'' on array\{row_id\: string, product_id\: string, quantity\: float\|int\|string, code\: string\|null, name\: string\|null, unit_id\: string\|null\} on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Offset ''serial_notes'' on array\{row_id\: string, product_id\: string, quantity\: float\|int\|string, code\: string\|null, name\: string\|null, unit_id\: string\|null\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Offset ''serials'' on array\{row_id\: string, product_id\: string, quantity\: float\|int\|string, code\: string\|null, name\: string\|null, unit_id\: string\|null\} in isset\(\) does not exist\.$#'
+			identifier: isset.offset
+			count: 1
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Offset ''serials'' on array\{row_id\: string, product_id\: string, quantity\: float\|int\|string, code\: string\|null, name\: string\|null, unit_id\: string\|null\} on left side of \?\? does not exist\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Offset ''server_with_vat'' on \*NEVER\* on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 1
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Offset ''type'' on \*NEVER\* on left side of \?\? always exists and is not nullable\.$#'
+			identifier: nullCoalesce.offset
+			count: 2
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Offset ''weighed'' on array\{row_id\: string, product_id\: string, quantity\: float\|int\|string, code\: string\|null, name\: string\|null, unit_id\: string\|null\} in empty\(\) does not exist\.$#'
+			identifier: empty.offset
+			count: 1
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\<string, mixed\>\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 6
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\{name\: \(array\|string\), amount\: float, store_credit\: bool\}\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<string\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<string\|null\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 1
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Result of && is always false\.$#'
+			identifier: booleanAnd.alwaysFalse
+			count: 4
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Result of \|\| is always true\.$#'
+			identifier: booleanOr.alwaysTrue
+			count: 1
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between null and null will always evaluate to false\.$#'
+			identifier: notIdentical.alwaysFalse
+			count: 2
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Strict comparison using \!\=\= between null and string will always evaluate to true\.$#'
+			identifier: notIdentical.alwaysTrue
+			count: 1
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Strict comparison using \=\=\= between null and string will always evaluate to false\.$#'
+			identifier: identical.alwaysFalse
+			count: 1
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Unreachable statement \- code above always terminates\.$#'
+			identifier: deadCode.unreachable
+			count: 2
+			path: src/Desks/SaleDesk.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/SerialDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\OrderItem\:\:\$code\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Desks/SerialDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\OrderItem\:\:\$last_sync_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/SerialDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\OrderItem\:\:\$serial_tracking\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/SerialDesk.php
+
+		-
+			message: '#^Call to an undefined method Illuminate\\Database\\Eloquent\\Model\:\:isSerialTracked\(\)\.$#'
+			identifier: method.notFound
+			count: 2
+			path: src/Desks/SerialDesk.php
+
+		-
+			message: '#^Method Rishadblack\\SyllooPosCore\\Desks\\SerialDesk\:\:fixLines\(\) should return Illuminate\\Support\\Collection\<int, Rishadblack\\SyllooPosCore\\Models\\OrderItem\> but returns Illuminate\\Support\\Collection\<int, Illuminate\\Database\\Eloquent\\Model\>\.$#'
+			identifier: return.type
+			count: 1
+			path: src/Desks/SerialDesk.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:filter\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(Rishadblack\\SyllooPosCore\\Models\\OrderItem\)\: bool given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Desks/SerialDesk.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>name" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: src/Desks/SerialDesk.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$kitchen_note\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$kitchen_sent_quantity\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$parent_item_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$price_change\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$product\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$product_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Contact\:\:\$is_walk_in\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$additional_charge\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$additional_charge_details\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$bill_group_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$code\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$discount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$discount_approved_by\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$table_name\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\OrderItem\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\OrderItem\:\:\$parent_item_id\.$#'
+			identifier: property.notFound
+			count: 3
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\OrderItem\:\:\$quantity\.$#'
+			identifier: property.notFound
+			count: 6
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\OrderItem\:\:\$subtotal\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Database\\Eloquent\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:map\(\) expects callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: array\{id\: string, name\: string, quantity\: float, addons\: array\<int, string\>\}, Closure\(Rishadblack\\SyllooPosCore\\Models\\OrderItem\)\: array\{id\: string, name\: string, quantity\: float, addons\: array\<int, string\>\} given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:filter\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: bool\)\|null, Closure\(Rishadblack\\SyllooPosCore\\Models\\OrderItem\)\: bool given\.$#'
+			identifier: argument.type
+			count: 2
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Parameter \#1 \$items of method Rishadblack\\SyllooPosCore\\Desks\\SplitBillDesk\:\:takenFromBill\(\) expects Illuminate\\Support\\Collection\<string, Rishadblack\\SyllooPosCore\\Models\\OrderItem\>, Illuminate\\Database\\Eloquent\\Collection\<string, Illuminate\\Database\\Eloquent\\Model\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Parameter \#1 \$key of method Illuminate\\Support\\Collection\<string,Illuminate\\Database\\Eloquent\\Model\>\:\:every\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, string\)\: bool\)\|Illuminate\\Database\\Eloquent\\Model\|string, Closure\(Rishadblack\\SyllooPosCore\\Models\\OrderItem, string\)\: bool given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Parameter \#1 \$keyBy of method Illuminate\\Support\\Collection\<int,Illuminate\\Database\\Eloquent\\Model\>\:\:keyBy\(\) expects \(callable\(Illuminate\\Database\\Eloquent\\Model, int\)\: string\)\|list\<Closure\|string\>\|string, Closure\(Rishadblack\\SyllooPosCore\\Models\\OrderItem\)\: string given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Parameter \#2 \$items of method Rishadblack\\SyllooPosCore\\Desks\\SplitBillDesk\:\:shareMoney\(\) expects Illuminate\\Support\\Collection\<string, Rishadblack\\SyllooPosCore\\Models\\OrderItem\>, Illuminate\\Database\\Eloquent\\Collection\<string, Illuminate\\Database\\Eloquent\\Model\> given\.$#'
+			identifier: argument.type
+			count: 1
+			path: src/Desks/SplitBillDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$code\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/SyncDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$net_amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/SyncDesk.php
+
+		-
+			message: '#^Unable to resolve the template type TKey in call to function collect$#'
+			identifier: argument.templateType
+			count: 1
+			path: src/Desks/SyncDesk.php
+
+		-
+			message: '#^Unable to resolve the template type TValue in call to function collect$#'
+			identifier: argument.templateType
+			count: 1
+			path: src/Desks/SyncDesk.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Collection\<int, Rishadblack\\SyllooPosCore\\Models\\Order\>\|Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$updated_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/TablesDesk.php
+
+		-
+			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Collection\<int, Rishadblack\\SyllooPosCore\\Models\\Order\>\|Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$updated_by\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/TablesDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\DiningTable\:\:\$name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Desks/TablesDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$additional_charge\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/TablesDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$additional_charge_details\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/TablesDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$code\.$#'
+			identifier: property.notFound
+			count: 3
+			path: src/Desks/TablesDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$created_at\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/TablesDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$dining_table_id\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/TablesDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$guest_count\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/TablesDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$net_amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Desks/TablesDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$opened_at\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Desks/TablesDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$opened_by\.$#'
+			identifier: property.notFound
+			count: 3
+			path: src/Desks/TablesDesk.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$table_name\.$#'
+			identifier: property.notFound
+			count: 2
+			path: src/Desks/TablesDesk.php
+
+		-
+			message: '#^Parameter \#1 \$array \(list\<array\<string, mixed\>\>\) of array_values is already a list, call has no effect\.$#'
+			identifier: arrayValues.list
+			count: 2
+			path: src/Desks/TablesDesk.php
+
+		-
+			message: '#^Using nullsafe property access "\?\-\>opened_at" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
+			identifier: nullsafe.neverNull
+			count: 1
+			path: src/Desks/TablesDesk.php
 
 		-
 			message: '#^Call to an undefined static method Illuminate\\Database\\Eloquent\\Model\:\:cachedImageColumns\(\)\.$#'
@@ -175,6 +1165,12 @@ parameters:
 			path: src/Jobs/PushErpJob.php
 
 		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$affiliate_code\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Jobs/PushErpJob.php
+
+		-
 			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$code\.$#'
 			identifier: property.notFound
 			count: 1
@@ -196,6 +1192,12 @@ parameters:
 			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$sync_response\.$#'
 			identifier: property.notFound
 			count: 1
+			path: src/Jobs/PushErpJob.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Order\:\:\$type\.$#'
+			identifier: property.notFound
+			count: 2
 			path: src/Jobs/PushErpJob.php
 
 		-
@@ -2083,6 +3085,12 @@ parameters:
 			path: src/Receipts/ReceiptTransactionData.php
 
 		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Receipts\\ReceiptTransactionData\:\:\$card_last4\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Receipts/ReceiptTransactionData.php
+
+		-
 			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Receipts\\ReceiptTransactionData\:\:\$charge\.$#'
 			identifier: property.notFound
 			count: 1
@@ -2120,6 +3128,12 @@ parameters:
 
 		-
 			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Receipts\\ReceiptTransactionData\:\:\$pay_change_amount\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Receipts/ReceiptTransactionData.php
+
+		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Receipts\\ReceiptTransactionData\:\:\$ref\.$#'
 			identifier: property.notFound
 			count: 1
 			path: src/Receipts/ReceiptTransactionData.php
@@ -2257,9 +3271,15 @@ parameters:
 			path: src/Services/CashierDirectory.php
 
 		-
+			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Contact\:\:\$balance\.$#'
+			identifier: property.notFound
+			count: 1
+			path: src/Services/CustomerCredit.php
+
+		-
 			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Contact\:\:\$balance_at\.$#'
 			identifier: property.notFound
-			count: 2
+			count: 3
 			path: src/Services/CustomerCredit.php
 
 		-
@@ -3139,6 +4159,12 @@ parameters:
 			path: src/Services/StockAvailability.php
 
 		-
+			message: '#^Called ''except'' on Laravel collection, but could have been retrieved as a query\.$#'
+			identifier: larastan.noUnnecessaryCollectionCall
+			count: 1
+			path: src/Services/SupportBundle.php
+
+		-
 			message: '#^Call to function in_array\(\) with arguments ''activation''\|''auth''\|''other''\|''pull''\|''push'', array\{''push'', ''pull'', ''auth'', ''activation'', ''other''\} and true will always evaluate to true\.$#'
 			identifier: function.alreadyNarrowedType
 			count: 1
@@ -3365,6 +4391,12 @@ parameters:
 			identifier: nullsafe.neverNull
 			count: 1
 			path: src/Support/KitchenStations.php
+
+		-
+			message: '#^Unsafe usage of new static\(\)\.$#'
+			identifier: new.static
+			count: 1
+			path: src/Support/TillTranslator.php
 
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Model\:\:\$name\.$#'

@@ -13,6 +13,7 @@ use Rishadblack\SyllooPosCore\Models\PaymentMethod;
 use Rishadblack\SyllooPosCore\Models\Shift;
 use Rishadblack\SyllooPosCore\Models\Transaction;
 use Rishadblack\SyllooPosCore\Models\User;
+use Rishadblack\SyllooPosCore\Support\TillNumbers;
 
 /**
  * Shifts (audit Phase 3): every cashier opens their own shift with a float before selling, may put cash in or take it
@@ -274,7 +275,7 @@ class ShiftRegister
             return null;
         }
 
-        $amount = numberFormat((float) $shift->handover_amount, true);
+        $amount = TillNumbers::format((float) $shift->handover_amount, true);
         $message = match (true) {
             in_array($shift->register_status, [RegisterSync::OPEN, RegisterSync::REFUSED, RegisterSync::CLOSED], true) && filled($shift->register_message) => (string) $shift->register_message,
             ! $shift->hasHandover() => null,
@@ -282,9 +283,38 @@ class ShiftRegister
                 ? __('shift.handover_sent', ['amount' => $amount, 'account' => $shift->handover_account])
                 : __('shift.handover_sent_no_account', ['amount' => $amount]),
             $shift->register_status === RegisterSync::OPEN => __('shift.handover_waiting', ['amount' => $amount]),
+            in_array($shift->register_status, [RegisterSync::NO_REGISTER, RegisterSync::REFUSED], true) => __('shift.handover_by_hand', ['amount' => $amount]),
             default => null,
         };
 
         return $message !== null ? __('shift.previous_shift', ['number' => $shift->number, 'message' => $message]) : null;
+    }
+
+    /**
+     * What happens to the handover of a shift just closed: it goes with the register close, or, with no register open
+     * in the office (none for this till, or the opening refused), the cashier takes it to the main office by hand.
+     */
+    public function handoverSentence(Shift $shift): string
+    {
+        $key = in_array($shift->register_status, [RegisterSync::NO_REGISTER, RegisterSync::REFUSED], true) ? 'shift.handover_by_hand' : 'shift.handover_waiting';
+
+        return __($key, ['amount' => TillNumbers::format((float) $shift->handover_amount, true)]);
+    }
+
+    /**
+     * The office register line of the Shift panel, in the till's language: open, opens when online, none for this
+     * till, closed, or what the office said when it refused. The same on the PC and the Android till.
+     */
+    public function registerLine(Shift $shift): string
+    {
+        $message = filled($shift->register_message) ? (string) $shift->register_message : null;
+
+        return match ($shift->register_status) {
+            RegisterSync::OPEN => trim(__('shift.register_open').' '.$message),
+            RegisterSync::TO_OPEN => $message ?? __('shift.register_to_open'),
+            RegisterSync::NO_REGISTER => __('shift.register_none'),
+            RegisterSync::CLOSED => $message ?? __('shift.register_closed'),
+            default => $message ?? __('shift.register_not_open'),
+        };
     }
 }

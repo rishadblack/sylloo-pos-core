@@ -2,7 +2,7 @@
 
 All notable changes to `rishadblack/sylloo-pos-core` are documented in this file.
 
-## Unreleased
+## 1.2.0 - 2026-11-22
 
 Shop rules from the ERP, RD2 (`../sylloo-erp-docs/pos/receipt-design.md`). Needs the ERP's RD1; works with an older ERP
 (shipped defaults, no stations, scale barcodes off). **Breaking for the till screens** (PC and Android adapt in RD3/RD4).

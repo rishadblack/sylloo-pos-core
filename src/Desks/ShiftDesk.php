@@ -11,6 +11,7 @@ use Rishadblack\SyllooPosCore\Services\AuditTrail;
 use Rishadblack\SyllooPosCore\Services\CashDrawer;
 use Rishadblack\SyllooPosCore\Services\ShiftRegister;
 use Rishadblack\SyllooPosCore\Services\StaffDirectory;
+use Rishadblack\SyllooPosCore\Support\TillNumbers;
 
 /**
  * The cashier's shift as plain values (android-pos-plan.md §3.3, the Shift desk): open with a float, cash in and out
@@ -89,6 +90,14 @@ class ShiftDesk
     public function previousShiftNotice(): ?string
     {
         return $this->register->previousShiftNotice();
+    }
+
+    /**
+     * The office register line of the shift ({@see ShiftRegister::registerLine()}).
+     */
+    public function registerLine(Shift $shift): string
+    {
+        return $this->register->registerLine($shift);
     }
 
     /**
@@ -313,7 +322,7 @@ class ShiftDesk
         $sentence = __('shift.closed', ['number' => $shift->number]).' '.self::differenceSentence((float) $shift->difference);
 
         if ($shift->hasHandover()) {
-            $sentence .= ' '.__('shift.handover_waiting', ['amount' => numberFormat((float) $shift->handover_amount, true)]);
+            $sentence .= ' '.$this->register->handoverSentence($shift);
         }
 
         return $sentence;
@@ -326,8 +335,8 @@ class ShiftDesk
     {
         return match (true) {
             abs($difference) < 0.005 => __('shift.cash_right'),
-            $difference < 0 => __('shift.short_by', ['amount' => numberFormat(abs($difference), true)]),
-            default => __('shift.over_by', ['amount' => numberFormat($difference, true)]),
+            $difference < 0 => __('shift.short_by', ['amount' => TillNumbers::format(abs($difference), true)]),
+            default => __('shift.over_by', ['amount' => TillNumbers::format($difference, true)]),
         };
     }
 

@@ -3,8 +3,12 @@
 namespace Rishadblack\SyllooPosCore;
 
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Foundation\Events\LocaleUpdated;
+use Illuminate\Http\Client\Factory as HttpFactory;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Translation\FileLoader;
+use Illuminate\Translation\Translator;
 use Rishadblack\SyllooAppBase\Config\RemoteConfig as BaseRemoteConfig;
 use Rishadblack\SyllooAppBase\Contracts\DeviceStore;
 use Rishadblack\SyllooAppBase\Contracts\MemberDirectory;
@@ -26,6 +30,7 @@ use Rishadblack\SyllooPosCore\Defaults\NullCustomerDisplayScreen;
 use Rishadblack\SyllooPosCore\Defaults\NullQueueWorkers;
 use Rishadblack\SyllooPosCore\Defaults\NullReceiptPrinter;
 use Rishadblack\SyllooPosCore\Defaults\WindowsRawDrawerKick;
+use Rishadblack\SyllooPosCore\Http\FollowBusinessAddress;
 use Rishadblack\SyllooPosCore\Models\Product;
 use Rishadblack\SyllooPosCore\Models\ProductPricing;
 use Rishadblack\SyllooPosCore\Models\Unit;
@@ -39,6 +44,8 @@ use Rishadblack\SyllooPosCore\Services\RemoteConfig;
 use Rishadblack\SyllooPosCore\Services\TerminalReleaseSteps;
 use Rishadblack\SyllooPosCore\Support\CartPriceCache;
 use Rishadblack\SyllooPosCore\Support\TerminalDeviceState;
+use Rishadblack\SyllooPosCore\Support\TillNumbers;
+use Rishadblack\SyllooPosCore\Support\TillTranslator;
 
 /**
  * The shared core of the Sylloo POS tills: config `sylloo-pos-core`, the till's migrations, the receipt views
@@ -67,6 +74,9 @@ class SyllooPosCoreServiceProvider extends ServiceProvider
         $this->answerTheSharedBase();
 
         $this->addTexts();
+
+        // In Bangla the numbers put into texts are written in Bangla digits too (owner 2026-11-20).
+        $this->app->extend('translator', fn (Translator $translator) => $translator::class === Translator::class ? TillTranslator::from($translator) : $translator);
     }
 
     /**
@@ -91,6 +101,12 @@ class SyllooPosCoreServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->followBusinessAddress();
+
+        // Lakh grouping for BDT or Bangla, western for other currencies, on both tills (owner 2026-11-20).
+        TillNumbers::follow($this->app->getLocale());
+        Event::listen(LocaleUpdated::class, fn (LocaleUpdated $updated) => TillNumbers::follow($updated->locale));
+
         // Whatever prices the cart changed here: the cart's kept prices are read again (audit M2).
         foreach ([Product::class, ProductPricing::class, Vat::class, Unit::class] as $pricing) {
             $pricing::saved(fn () => CartPriceCache::forget());
@@ -107,6 +123,29 @@ class SyllooPosCoreServiceProvider extends ServiceProvider
             $this->publishes([__DIR__.'/../config/sylloo-pos-core.php' => config_path('sylloo-pos-core.php')], 'sylloo-pos-core-config');
             $this->publishes([__DIR__.'/../resources/views' => resource_path('views/vendor/sylloo-pos-core')], 'sylloo-pos-core-views');
             $this->publishes([__DIR__.'/../database/migrations' => database_path('migrations')], 'sylloo-pos-core-migrations');
+        }
+    }
+
+    /**
+     * Every ERP call follows the business's own address (activation at the portal, D8): on the HTTP client in use and
+     * on any client a till binds later (a development till's local-certificate client), once per client.
+     */
+    protected function followBusinessAddress(): void
+    {
+        $follow = static function (HttpFactory $http): void {
+            static $done = null;
+            $done ??= new \WeakMap;
+
+            if (! isset($done[$http])) {
+                $done[$http] = true;
+                $http->globalMiddleware(new FollowBusinessAddress);
+            }
+        };
+
+        $this->app->afterResolving(HttpFactory::class, $follow);
+
+        if ($this->app->resolved(HttpFactory::class)) {
+            $follow($this->app->make(HttpFactory::class));
         }
     }
 

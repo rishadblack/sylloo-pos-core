@@ -24,6 +24,14 @@ return [
     'main_cash_not_set' => 'The office has no main-office cash account for till handovers in Ledger Settings. Ask the accountant to set it; the register then closes by itself.',
     'handover_too_large' => 'The office did not take the handover: it is more than the counted cash. Close the register in the office.',
     'previous_shift' => 'Shift :number: :message',
+    'handover_by_hand' => 'The office register is not open, so the till does not send :amount to the main office. Give the cash to the main office by hand and tell the accountant.',
+
+    // The office register line on the Shift panel (ShiftRegister::registerLine)
+    'register_open' => 'Office register open.',
+    'register_to_open' => 'The office register opens when the till is online.',
+    'register_none' => "The office has no cash register for this till. The shift is kept here; cash in and out go to the shop's cash account.",
+    'register_not_open' => 'The office register is not open for this shift.',
+    'register_closed' => 'Office register closed.',
 
     // The Shift desk (Desks\ShiftDesk): open, cash in / out, close.
     'sign_in_first' => 'Sign in first.',

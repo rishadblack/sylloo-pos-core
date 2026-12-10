@@ -518,6 +518,28 @@
             "position": "Totals"
         },
         {
+            "id": "show_previous_due",
+            "label": "Previous due and total due",
+            "type": "select",
+            "default": "show",
+            "options": [
+                {
+                    "label": "Show",
+                    "value": "show"
+                },
+                {
+                    "label": "Only when not 0",
+                    "value": "not_zero"
+                },
+                {
+                    "label": "Hide",
+                    "value": "hide"
+                }
+            ],
+            "info": "The contact's balance just before this document and after it (sales and purchases with a contact).",
+            "position": "Totals"
+        },
+        {
             "id": "show_barcode",
             "label": "Barcode",
             "type": "select",
@@ -693,6 +715,24 @@
             "label": "Due",
             "type": "text",
             "default": "Due",
+            "options": null,
+            "info": null,
+            "position": "Wording"
+        },
+        {
+            "id": "label_previous_due",
+            "label": "Previous due",
+            "type": "text",
+            "default": "Previous due",
+            "options": null,
+            "info": null,
+            "position": "Wording"
+        },
+        {
+            "id": "label_total_balance",
+            "label": "Total due",
+            "type": "text",
+            "default": "Total due",
             "options": null,
             "info": null,
             "position": "Wording"

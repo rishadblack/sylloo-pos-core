@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Rishadblack\SyllooPosCore\Contracts\ReceiptBarcode;
 use Rishadblack\SyllooPosCore\Models\Order;
+use Rishadblack\SyllooPosCore\Services\CustomerCredit;
 use Rishadblack\SyllooPosCore\Services\SaleReturns;
 
 /**
@@ -65,6 +66,10 @@ class ReceiptOrderData extends JsonResource
             'paid_amount' => numberFormat($this->paid_amount),
             'due_amount' => numberFormat($this->due_amount),
             'pay_change_amount' => numberFormat($this->pay_change_amount),
+            // What the customer owed just before this sale and after it, as at the sale (CustomerCredit), like the
+            // ERP's `order.previous_due` / `order.total_due`; the `_value`s are plain numbers. Null on a walk-in sale,
+            // a return, an office order and a sale saved before the till kept it: the receipt prints no rows then.
+            ...$this->dueAroundSale(),
             'total_qty' => (float) $this->orderItem->sum('quantity'),
             'note' => $this->note,
             'status' => $this->status,
@@ -79,6 +84,23 @@ class ReceiptOrderData extends JsonResource
                 'amount' => numberFormat(SaleReturns::exchangeCredit($this->exchangeReturn)),
                 'items' => $this->exchangeReturn->orderItem->map(fn ($item) => ['name' => (string) $item->name, 'quantity' => (float) $item->quantity, 'amount' => numberFormat((float) $item->amount * (float) $item->quantity)])->all(),
             ] : null,
+        ];
+    }
+
+    /**
+     * @return array{previous_due: ?string, total_due: ?string, previous_due_value: ?float, total_due_value: ?float}
+     */
+    protected function dueAroundSale(): array
+    {
+        $previousDue = $this->resource->getAttribute('previous_due');
+        $previous = $this->isReturn() || $previousDue === null ? null : round((float) $previousDue, 2);
+        $total = $previous === null ? null : CustomerCredit::totalDueOf($this->resource);
+
+        return [
+            'previous_due' => $previous === null ? null : numberFormat($previous),
+            'total_due' => $total === null ? null : numberFormat($total),
+            'previous_due_value' => $previous,
+            'total_due_value' => $total,
         ];
     }
 

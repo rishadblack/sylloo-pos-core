@@ -13,6 +13,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Rishadblack\SyllooPosCore\Services\AffiliateCode;
 use Rishadblack\SyllooPosCore\Services\CouponCode;
+use Rishadblack\SyllooPosCore\Services\CustomerCredit;
 use Rishadblack\SyllooPosCore\Services\SyncErrorLog;
 
 class Order extends Model
@@ -45,12 +46,35 @@ class Order extends Model
     /**
      * Number each order on this terminal as it is created. The ERP keeps its own serials,
      * so this local number is never pushed (see PushErpJob).
+     *
+     * A sale keeps what its customer owed just before it (`previous_due`, CustomerCredit::previousDueOf()) when it is
+     * completed: saved as a sale, or a held order or table bill becoming one. Here, so every way a till completes a
+     * sale (the core's CompleteSale, the PC's Terminal) keeps it; never changed after, so a reprint prints the same.
      */
     protected static function booted(): void
     {
         static::creating(function (Order $order) {
             $order->serial ??= static::nextSerial($order->type);
         });
+
+        static::saving(function (Order $order) {
+            if ($order->getAttribute('previous_due') === null && $order->becomesCompletedSale()) {
+                $order->setAttribute('previous_due', app(CustomerCredit::class)->previousDueOf($order));
+            }
+        });
+    }
+
+    /**
+     * Whether this save completes a sale: a new sale that is not a draft, or a draft (held order, table bill) leaving
+     * draft. A later save of a completed sale (its upload state) is not.
+     */
+    protected function becomesCompletedSale(): bool
+    {
+        if ((int) $this->getAttribute('type') !== 1 || $this->isDraft()) {
+            return false;
+        }
+
+        return ! $this->exists || (int) $this->getOriginal('status') === self::STATUS_DRAFT;
     }
 
     /**

@@ -2,6 +2,20 @@
 
 All notable changes to `rishadblack/sylloo-pos-core` are documented in this file.
 
+## Unreleased
+
+## 1.3.0 - 2026-12-10
+
+Previous due on the sale receipt. Needs ERP 2.7.41 for the option names (works without: the rows show by default).
+
+- **Previous due on the sale receipt** (owner 2026-12-10, `../sylloo-erp-docs/pos/receipt-design.md` "Previous due"): a
+  completed sale to a named customer keeps `orders.previous_due` (new migration; set once by `Order`'s `saving` hook,
+  `CustomerCredit::previousDueOf()`, local only: `PushErpJob::LOCAL_ONLY_FIELDS`); `CustomerCredit::totalDueOf()`;
+  receipt data `previous_due`, `total_due` (+ `_value`); `document.blade.php` prints both after Due. New ERP options
+  `show_previous_due` (show / not_zero / hide), `label_previous_due`, `label_total_balance` in `ReceiptDesign`;
+  `SettingsDesk::receipt()['previous_due']`, `previousDueLabel()`; texts `till.receipt_switch_show_previous_due*`.
+- `CustomerCredit::owed()` counts store credit (advance) used on sales the office did not have yet.
+
 ## 1.2.0 - 2026-11-22
 
 Shop rules from the ERP, RD2 (`../sylloo-erp-docs/pos/receipt-design.md`). Needs the ERP's RD1; works with an older ERP

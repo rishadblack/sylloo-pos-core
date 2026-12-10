@@ -107,7 +107,7 @@ class SettingsDesk
      * title, the line under the address (`header_note`) and the printed words (`labels`, label key => word; a blank
      * one prints the till's own and is left out).
      *
-     * @return array{layout: string, font_size: string, title: ?string, header_note: ?string, header_text: ?string, footer_text: ?string, labels: array<string, string>, switches: array<string, bool>, from_erp: bool}
+     * @return array{layout: string, font_size: string, title: ?string, header_note: ?string, header_text: ?string, footer_text: ?string, labels: array<string, string>, switches: array<string, bool>, previous_due: string, from_erp: bool}
      */
     public function receipt(): array
     {
@@ -122,8 +122,23 @@ class SettingsDesk
             'footer_text' => $settings['footer_text'],
             'labels' => collect(ReceiptDesign::labelKeys())->mapWithKeys(fn (string $key) => [$key => $settings[$key] ?? null])->filter(fn ($word) => filled($word))->map(fn ($word) => (string) $word)->all(),
             'switches' => collect(ReceiptPrintService::switchKeys())->mapWithKeys(fn (string $key) => [$key => (bool) $settings[$key]])->all(),
+            // Previous due and total due on a customer's sale: show / not_zero / hide (not an on/off switch).
+            'previous_due' => (string) ($settings['show_previous_due'] ?? 'show'),
             'from_erp' => rescue(fn () => $this->receipts->design()->fromErp(), false, false),
         ];
+    }
+
+    /**
+     * The words for what the design prints of the previous due (`receipt()['previous_due']`), in the till's language;
+     * null when it is hidden.
+     */
+    public function previousDueLabel(string $choice): ?string
+    {
+        return match ($choice) {
+            'hide' => null,
+            'not_zero' => self::label('receipt_switch_show_previous_due_not_zero', 'Previous due and total due (when not 0)'),
+            default => self::label('receipt_switch_show_previous_due', 'Previous due and total due'),
+        };
     }
 
     /**

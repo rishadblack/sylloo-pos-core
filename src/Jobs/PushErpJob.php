@@ -64,6 +64,9 @@ class PushErpJob implements ShouldQueue
         'chain_id', 'chain_serial', 'chain_prev_hash', 'chain_hash', 'chain_signed_at',
         // An open bill's own; the table goes up as `pos_table_id`.
         'dining_table_id', 'opened_at', 'opened_by',
+        // What the customer owed before the sale, for this till's receipt (CustomerCredit::previousDueOf()); the office
+        // works out its own.
+        'previous_due',
     ];
 
     /**

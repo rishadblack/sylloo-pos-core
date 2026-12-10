@@ -7,6 +7,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Carbon;
 use Rishadblack\SyllooPosCore\Models\Contact;
 use Rishadblack\SyllooPosCore\Models\Order;
+use Rishadblack\SyllooPosCore\Models\Transaction;
 use Throwable;
 
 /**
@@ -69,7 +70,62 @@ class CustomerCredit
             ->selectRaw('SUM(CASE WHEN orders.type = ? THEN -orders.net_amount ELSE orders.due_amount END) AS owed', [DueCollections::TYPE])
             ->value('owed');
 
-        return round((float) ($contact->balance ?? 0) + (float) $local, 2);
+        // A sale paid from the customer's advance (store credit) uses that advance up: it leaves them owing as much
+        // more as the store credit paid, like the office books it (its balance had the advance in it).
+        $advanceUsed = Transaction::query()
+            ->join('orders', 'orders.id', '=', 'transactions.order_id')
+            ->whereNull('orders.deleted_at')
+            ->where('transactions.store_credit', true)
+            ->where('orders.status', '!=', Order::STATUS_DRAFT)
+            ->where('orders.contact_id', $contact->id)
+            ->where('orders.from_office', false)
+            ->where('orders.type', 1)
+            ->where($notInBalance)
+            ->sum('transactions.amount');
+
+        return round((float) ($contact->balance ?? 0) + (float) $local + (float) $advanceUsed, 2);
+    }
+
+    /**
+     * What the customer owed just before this sale, kept on it when it is completed (owner 2026-12-10, erp:
+     * order-design.md "Previous due on prints"; the ERP's ContactBalanceQuery::aroundOrder()): the office's last
+     * balance plus this till's changes since ({@see self::owed()}), the sale itself not counted yet. Null for what
+     * prints no previous due: an order that is not a sale, an office order, a sale with no customer or the walk-in
+     * customer. Below zero: an advance.
+     */
+    public function previousDueOf(Order $order): ?float
+    {
+        if ((int) $order->getAttribute('type') !== 1 || $order->getAttribute('from_office') || blank($order->getAttribute('contact_id'))) {
+            return null;
+        }
+
+        $contact = Contact::query()->find($order->getAttribute('contact_id'));
+
+        if ($contact === null || $contact->getAttribute('is_walk_in')) {
+            return null;
+        }
+
+        return $this->owed($contact);
+    }
+
+    /**
+     * What the customer owes after the sale, as at the sale (the receipt's Total due): the previous due kept on it,
+     * plus the sale, less the money paid for it. A payment from the customer's advance (store credit) is not money
+     * paid: the advance was already in the previous due (as the ERP prints it). Null when the sale keeps no previous
+     * due.
+     */
+    public static function totalDueOf(Order $order): ?float
+    {
+        $previous = $order->getAttribute('previous_due');
+
+        if ($previous === null) {
+            return null;
+        }
+
+        $transactions = $order->relationLoaded('transaction') ? $order->getRelation('transaction') : $order->transaction()->get();
+        $advanceUsed = (float) $transactions->filter(fn (Transaction $transaction) => (bool) $transaction->getAttribute('store_credit'))->sum('amount');
+
+        return round((float) $previous + (float) $order->getAttribute('due_amount') + $advanceUsed, 2);
     }
 
     /**

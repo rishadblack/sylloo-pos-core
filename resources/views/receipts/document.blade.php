@@ -15,6 +15,9 @@
     $word = fn (string $key, string $own): string => filled($options[$key] ?? null) ? (string) $options[$key] : $own;
     $shows = fn (string $key): bool => (bool) ($options[$key] ?? true);
     $title = $word('title', $isReturn ? 'Refund Receipt' : 'Sales Receipt');
+    $previousDueChoice = (string) ($options['show_previous_due'] ?? 'show');
+    $showsPreviousDue = ! $isReturn && ! $isWalkIn && ($order['previous_due'] ?? null) !== null && $previousDueChoice !== 'hide'
+        && ($previousDueChoice !== 'not_zero' || (float) ($order['previous_due_value'] ?? 0) != 0);
 @endphp
 <!DOCTYPE html>
 <html lang="en">
@@ -186,6 +189,11 @@
             @if (filled($order['due_date'] ?? null))
                 <tr><td>Due date</td><td>{{ $order['due_date'] }}</td></tr>
             @endif
+        @endif
+        {{-- What the customer owed before this sale and owes with it, as at the sale (option show / not_zero / hide, as the ERP's receipt). --}}
+        @if ($showsPreviousDue)
+            <tr><td>{{ $word('label_previous_due', 'Previous due') }}</td><td>{{ $order['previous_due'] }}</td></tr>
+            <tr class="bold"><td>{{ $word('label_total_balance', 'Total due') }}</td><td>{{ $order['total_due'] }}</td></tr>
         @endif
     </table>
 

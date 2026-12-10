@@ -208,6 +208,8 @@ return [
     'receipt_switch_show_total_charges' => 'Charges',
     'receipt_switch_show_total_rounding' => 'Rounding',
     'receipt_switch_show_total_due' => 'Due',
+    'receipt_switch_show_previous_due' => 'Previous due and total due',
+    'receipt_switch_show_previous_due_not_zero' => 'Previous due and total due (when not 0)',
     'receipt_switch_show_print_time' => 'Print date and time',
     'receipt_title' => 'Title',
     'receipt_header_note' => 'Line under the address',

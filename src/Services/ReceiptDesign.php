@@ -52,6 +52,8 @@ class ReceiptDesign
         'show_total_charges' => 'show_total_charges',
         'show_total_rounding' => 'show_total_rounding',
         'show_total_due' => 'show_total_due',
+        // Previous due and total due after Due on a sale with a customer (owner 2026-12-10): show / not_zero / hide.
+        'show_previous_due' => 'show_previous_due',
         'show_print_time' => 'show_print_time',
         'label_no' => 'label_no',
         'label_date' => 'label_date',
@@ -66,6 +68,8 @@ class ReceiptDesign
         'label_total_charges' => 'label_total_charges',
         'label_total_rounding' => 'label_total_rounding',
         'label_total_due' => 'label_total_due',
+        'label_previous_due' => 'label_previous_due',
+        'label_total_balance' => 'label_total_balance',
         'label_total' => 'label_total',
     ];
 
@@ -117,6 +121,7 @@ class ReceiptDesign
         'show_total_charges' => true,
         'show_total_rounding' => true,
         'show_total_due' => true,
+        'show_previous_due' => 'show',
         'show_print_time' => false,
         'label_no' => 'No.',
         'label_date' => 'Date',
@@ -131,6 +136,8 @@ class ReceiptDesign
         'label_total_charges' => 'Charges',
         'label_total_rounding' => 'Rounding',
         'label_total_due' => 'Due',
+        'label_previous_due' => 'Previous due',
+        'label_total_balance' => 'Total due',
         'label_total' => 'Total',
     ];
 
@@ -194,6 +201,13 @@ class ReceiptDesign
 
     /** @var list<string> */
     public const FONT_SIZES = ['normal', 'large'];
+
+    /**
+     * The choices of `show_previous_due`: always, only when the customer owed something (or had an advance), never.
+     *
+     * @var list<string>
+     */
+    public const PREVIOUS_DUE_CHOICES = ['show', 'not_zero', 'hide'];
 
     /** The longest header line and footer printed (the ERP's own limits are the same or smaller). */
     public const MAX_HEADER = 100;
@@ -344,6 +358,7 @@ class ReceiptDesign
         return match ($key) {
             'layout' => is_string($value) && array_key_exists($value, ReceiptPrintService::LAYOUTS) ? $value : $default,
             'font_size' => is_string($value) && in_array($value, self::FONT_SIZES, true) ? $value : $default,
+            'show_previous_due' => is_string($value) && in_array($value, self::PREVIOUS_DUE_CHOICES, true) ? $value : $default,
             'header_text' => self::text($value, self::MAX_HEADER),
             'footer_text' => self::text($value, self::MAX_FOOTER),
             'header_note' => self::text($value, self::MAX_HEADER),

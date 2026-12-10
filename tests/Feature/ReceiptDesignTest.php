@@ -37,13 +37,13 @@ function receiptContract(): array
         'show_item_vat' => 'show_line_vat', 'show_serials' => 'show_serials', 'show_warranty' => 'show_warranty',
         'show_amount_in_words' => 'show_amount_in_words', 'reprint_mark' => 'reprint_mark', 'header_text' => 'header_text',
         'footer_note' => 'footer_text', 'layout' => 'layout', 'font_size' => 'font_size',
-        // RD5: the ERP's other options, same key on the till.
+        // RD5 and the previous due (2026-12-10): the ERP's other options, same key on the till.
         ...collect([
             'title', 'header_note', 'show_customer_mobile', 'show_total_subtotal', 'show_total_vat', 'show_total_discount',
-            'show_total_charges', 'show_total_rounding', 'show_total_due', 'show_print_time', 'label_no', 'label_date',
+            'show_total_charges', 'show_total_rounding', 'show_total_due', 'show_previous_due', 'show_print_time', 'label_no', 'label_date',
             'label_outlet', 'label_served_by', 'label_customer', 'label_mobile', 'label_shop_vat', 'label_total_subtotal',
             'label_total_vat', 'label_total_discount', 'label_total_charges', 'label_total_rounding', 'label_total_due',
-            'label_total',
+            'label_previous_due', 'label_total_balance', 'label_total',
         ])->mapWithKeys(fn (string $id) => [$id => $id])->all(),
     ];
 }

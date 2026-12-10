@@ -207,6 +207,8 @@ return [
     'receipt_switch_show_total_charges' => 'চার্জ',
     'receipt_switch_show_total_rounding' => 'রাউন্ডিং',
     'receipt_switch_show_total_due' => 'বাকি',
+    'receipt_switch_show_previous_due' => 'আগের বাকি ও মোট বাকি',
+    'receipt_switch_show_previous_due_not_zero' => 'আগের বাকি ও মোট বাকি (০ না হলে)',
     'receipt_switch_show_print_time' => 'ছাপার তারিখ ও সময়',
     'receipt_title' => 'শিরোনাম',
     'receipt_header_note' => 'ঠিকানার নিচের লাইন',

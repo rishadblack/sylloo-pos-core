@@ -75,13 +75,14 @@ class ShiftDesk
     }
 
     /**
-     * What the last closed shift left in the drawer, shown as a hint (never filled in: the new cashier counts).
+     * What the last closed shift left in the drawer, shown as a hint (never filled in: the new cashier counts), with a
+     * handover the office refused back in it ({@see Shift::cashForNextShift()}).
      */
     public function lastClosingFloat(): ?float
     {
         $shift = Shift::query()->whereNotNull('closed_at')->latest('closed_at')->first();
 
-        return $shift?->closingFloat();
+        return $shift?->cashForNextShift();
     }
 
     /**

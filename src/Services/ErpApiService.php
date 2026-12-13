@@ -221,6 +221,17 @@ class ErpApiService extends DeviceApi
     }
 
     /**
+     * The register sessions of closed shifts again, for what the office did with their handover since (RegisterSync):
+     * `data.sessions`, each as the close answers it, with `handover.status`, `refused_at` and `refuse_reason`.
+     *
+     * @param  list<string>  $sessionIds
+     */
+    public function registerSessions(array $sessionIds): Response
+    {
+        return $this->api->post('/v1/register/sessions', ['cash_register_session_ids' => $sessionIds]);
+    }
+
+    /**
      * Old dues customers paid at the till, without a sale (DueCollections), sent once per try of the push job; the
      * office answers each by its own id (`received_ids`, `failed_ids`, `failed_codes`, `results`).
      *

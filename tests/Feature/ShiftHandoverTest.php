@@ -213,3 +213,145 @@ it('says the handover amount in the digits of the till language', function () {
 
     expect(app(ShiftRegister::class)->previousShiftNotice())->toContain('১,০০০.০০')->not->toContain('1,000');
 });
+
+/*
+ * A handover the accountant refuses with a reason (owner 2026-12-10, ../sylloo-erp-docs/erp/cash-handover.md): the till
+ * asks again about handovers in transit (`register/sessions`) and says "Refused" with the reason; the cash came back
+ * to the counter, so the next shift's drawer hint has it once.
+ */
+
+/**
+ * @return array<string, mixed>
+ */
+function sessionsReply(Shift $shift, int $status, ?string $reason = null): array
+{
+    return ['data' => ['sessions' => [[
+        'id' => $shift->cash_register_session_id,
+        'status' => 'closed',
+        'closing_float' => 500.0,
+        'handover' => [
+            'id' => (string) Str::ulid(),
+            'amount' => 1000.0,
+            'status' => $status,
+            'to_account' => 'Main Office Cash',
+            ...($status === Shift::HANDOVER_REFUSED ? ['refused_at' => '2026-12-12 10:15:00', 'refuse_reason' => $reason] : []),
+        ],
+    ]]]];
+}
+
+it('keeps the handover status of the close answer', function () {
+    $shift = handoverShift();
+    Http::fake([
+        '*/v1/register/close' => Http::response(closedSessionReply()),
+        '*/v1/register/sessions' => Http::response(sessionsReply($shift, Shift::HANDOVER_IN_TRANSIT)),
+    ]);
+
+    (new RegisterSync)->handle();
+
+    expect($shift->fresh())->handover_status->toBe(Shift::HANDOVER_IN_TRANSIT)->handoverRefused()->toBeFalse();
+});
+
+it('learns that the office refused the handover, with the reason, and says Refused on the next shift panel', function () {
+    $shift = handoverShift(['register_status' => RegisterSync::CLOSED, 'handover_status' => Shift::HANDOVER_IN_TRANSIT, 'handover_account' => 'Main Office Cash']);
+    Http::fake(['*/v1/register/sessions' => Http::response(sessionsReply($shift, Shift::HANDOVER_REFUSED, 'Counted 900, not 1000.'))]);
+
+    expect(RegisterSync::hasHandoversToCheck())->toBeTrue()
+        ->and(RegisterSync::hasWork())->toBeFalse();
+
+    (new RegisterSync)->handle();
+
+    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/v1/register/sessions')
+        && $request['cash_register_session_ids'] === [$shift->cash_register_session_id]);
+
+    $shift->refresh();
+    expect($shift)
+        ->handover_status->toBe(Shift::HANDOVER_REFUSED)
+        ->handover_refuse_reason->toBe('Counted 900, not 1000.')
+        ->handover_refused_at->format('Y-m-d H:i')->toBe('2026-12-12 10:15')
+        ->handoverRefused()->toBeTrue()
+        ->and(app(ShiftRegister::class)->previousShiftNotice())
+        ->toBe('Shift 1: Refused: the office refused the handover of '.numberFormat(1000, true)."; the cash comes back to this till's drawer. Reason: Counted 900, not 1000.")
+        ->and(RegisterSync::hasHandoversToCheck())->toBeFalse();
+});
+
+it('says Refused without a reason when the office sent none', function () {
+    $shift = handoverShift(['register_status' => RegisterSync::CLOSED, 'handover_status' => Shift::HANDOVER_REFUSED]);
+
+    expect(app(ShiftRegister::class)->handoverRefusedSentence($shift))
+        ->toBe(__('shift.handover_refused_no_reason', ['amount' => numberFormat(1000, true)]));
+});
+
+it('says Refused before what the office said at the close', function () {
+    handoverShift(['register_status' => RegisterSync::CLOSED, 'register_message' => 'The register was already closed in the office.', 'handover_status' => Shift::HANDOVER_REFUSED, 'handover_refuse_reason' => 'Short.']);
+
+    expect(app(ShiftRegister::class)->previousShiftNotice())->toContain('Refused')->toContain('Short.');
+});
+
+it('learns that the office accepted the handover and stops asking', function () {
+    $shift = handoverShift(['register_status' => RegisterSync::CLOSED, 'handover_status' => Shift::HANDOVER_IN_TRANSIT]);
+    Http::fake(['*/v1/register/sessions' => Http::response(sessionsReply($shift, Shift::HANDOVER_ACCEPTED))]);
+
+    (new RegisterSync)->handle();
+
+    expect($shift->fresh())->handover_status->toBe(Shift::HANDOVER_ACCEPTED)->handover_refuse_reason->toBeNull()
+        ->and(app(ShiftRegister::class)->previousShiftNotice())->toBe('Shift 1: '.__('shift.handover_accepted', ['amount' => numberFormat(1000, true)]))
+        ->and(RegisterSync::hasHandoversToCheck())->toBeFalse();
+});
+
+it('asks about handovers in transit at most every few minutes', function () {
+    $shift = handoverShift(['register_status' => RegisterSync::CLOSED, 'handover_status' => Shift::HANDOVER_IN_TRANSIT]);
+    Http::fake(['*/v1/register/sessions' => Http::response(sessionsReply($shift, Shift::HANDOVER_IN_TRANSIT))]);
+
+    (new RegisterSync)->handle();
+    (new RegisterSync)->handle();
+
+    Http::assertSentCount(1);
+    expect(RegisterSync::hasHandoversToCheck())->toBeFalse();
+
+    $this->travel(RegisterSync::HANDOVER_CHECK_SECONDS + 1)->seconds();
+    expect(RegisterSync::hasHandoversToCheck())->toBeTrue();
+});
+
+it('leaves the handover alone with an office that can not answer yet', function () {
+    $shift = handoverShift(['register_status' => RegisterSync::CLOSED, 'handover_status' => Shift::HANDOVER_IN_TRANSIT]);
+    Http::fake(['*/v1/register/sessions' => Http::response(['message' => 'Not found'], 404)]);
+
+    (new RegisterSync)->handle();
+    $this->travel(RegisterSync::HANDOVER_CHECK_SECONDS + 1)->seconds();
+
+    expect($shift->fresh()->handover_status)->toBe(Shift::HANDOVER_IN_TRANSIT)
+        ->and(RegisterSync::hasHandoversToCheck())->toBeFalse();
+});
+
+it('never asks about shifts without a handover, not closed in the office or too old', function (array $attributes) {
+    handoverShift(['register_status' => RegisterSync::CLOSED, ...$attributes]);
+
+    expect(RegisterSync::hasHandoversToCheck())->toBeFalse();
+})->with([
+    'no handover' => [['handover_amount' => 0]],
+    'not closed in the office' => [['register_status' => RegisterSync::NO_REGISTER]],
+    'accepted' => [['handover_status' => Shift::HANDOVER_ACCEPTED]],
+    'too old' => [['closed_at' => now()->subDays(RegisterSync::HANDOVER_CHECK_DAYS + 1)]],
+]);
+
+it('counts a refused handover once in what the next shift should find in the drawer', function () {
+    $shift = handoverShift(['register_status' => RegisterSync::CLOSED, 'handover_status' => Shift::HANDOVER_IN_TRANSIT]);
+
+    expect(app(ShiftDesk::class)->lastClosingFloat())->toBe(500.0);
+
+    $shift->forceFill(['handover_status' => Shift::HANDOVER_REFUSED])->save();
+
+    expect(app(ShiftDesk::class)->lastClosingFloat())->toBe(1500.0)
+        ->and($shift->fresh()->closingFloat())->toBe(500.0);
+
+    // Told again (the same answer on the next check) it is still counted once.
+    $shift->forceFill(['handover_status' => Shift::HANDOVER_REFUSED])->save();
+    expect(app(ShiftDesk::class)->lastClosingFloat())->toBe(1500.0);
+});
+
+it('says Refused in the till language', function () {
+    handoverShift(['register_status' => RegisterSync::CLOSED, 'handover_status' => Shift::HANDOVER_REFUSED, 'handover_refuse_reason' => 'কম']);
+    app()->setLocale('bn');
+
+    expect(app(ShiftRegister::class)->previousShiftNotice())->toContain('প্রত্যাখ্যাত')->toContain('কম')->toContain('১,০০০.০০');
+});

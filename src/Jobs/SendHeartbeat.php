@@ -191,8 +191,9 @@ class SendHeartbeat implements ShouldBeUnique, ShouldQueue
             RefreshMemberPins::dispatch();
         }
 
-        // A shift or cash movement the ERP's cash register does not have yet (RegisterSync).
-        if (RegisterSync::hasWork()) {
+        // A shift or cash movement the ERP's cash register does not have yet, or a handover still in transit whose
+        // answer (accepted, refused) is asked again (RegisterSync).
+        if (RegisterSync::hasWork() || RegisterSync::hasHandoversToCheck()) {
             RegisterSync::dispatch();
         }
 

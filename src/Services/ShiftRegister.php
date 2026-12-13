@@ -264,8 +264,9 @@ class ShiftRegister
     }
 
     /**
-     * What the office said about the last closed shift, for the Shift panel of the next shift: a refused close, a
-     * handover the office can not take yet, or the handover it took. Null when there is nothing to say.
+     * What the office said about the last closed shift, for the Shift panel of the next shift: a handover the accountant
+     * refused (with the reason), a refused close, a handover the office can not take yet, the handover it took or
+     * accepted. Null when there is nothing to say.
      */
     public function previousShiftNotice(): ?string
     {
@@ -277,8 +278,10 @@ class ShiftRegister
 
         $amount = TillNumbers::format((float) $shift->handover_amount, true);
         $message = match (true) {
+            $shift->handoverRefused() => $this->handoverRefusedSentence($shift),
             in_array($shift->register_status, [RegisterSync::OPEN, RegisterSync::REFUSED, RegisterSync::CLOSED], true) && filled($shift->register_message) => (string) $shift->register_message,
             ! $shift->hasHandover() => null,
+            $shift->register_status === RegisterSync::CLOSED && (int) $shift->handover_status === Shift::HANDOVER_ACCEPTED => __('shift.handover_accepted', ['amount' => $amount]),
             $shift->register_status === RegisterSync::CLOSED => filled($shift->handover_account)
                 ? __('shift.handover_sent', ['amount' => $amount, 'account' => $shift->handover_account])
                 : __('shift.handover_sent_no_account', ['amount' => $amount]),
@@ -288,6 +291,19 @@ class ShiftRegister
         };
 
         return $message !== null ? __('shift.previous_shift', ['number' => $shift->number, 'message' => $message]) : null;
+    }
+
+    /**
+     * The handover the accountant refused, with the reason (owner 2026-12-10): its cash came back to the counter. The
+     * same words on the PC and the Android till.
+     */
+    public function handoverRefusedSentence(Shift $shift): string
+    {
+        $amount = TillNumbers::format((float) $shift->handover_amount, true);
+
+        return filled($shift->handover_refuse_reason)
+            ? __('shift.handover_refused', ['amount' => $amount, 'reason' => (string) $shift->handover_refuse_reason])
+            : __('shift.handover_refused_no_reason', ['amount' => $amount]);
     }
 
     /**

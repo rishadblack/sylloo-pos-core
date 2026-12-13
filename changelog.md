@@ -4,6 +4,21 @@ All notable changes to `rishadblack/sylloo-pos-core` are documented in this file
 
 ## Unreleased
 
+## 1.4.0 - 2026-12-13
+
+Refused cash handover on the till. Needs ERP 2.7.43 for `register/sessions` (works without: handovers stay "in transit"
+on the till, asked again every 6 hours).
+
+- **Refused cash handover** (owner 2026-12-10, `../sylloo-erp-docs/pos/features.md` "Shifts and cash"): new migration
+  `shifts.handover_status` (1 in transit, 2 accepted, 3 refused), `handover_refused_at`, `handover_refuse_reason`, kept
+  from the close answer (`RegisterSync::handoverAnswer()`); handovers in transit asked again with
+  `POST v1/register/sessions` (`ErpApiService::registerSessions()`, `RegisterSync::checkHandovers()`), at most every
+  5 minutes from the heartbeat (`RegisterSync::hasHandoversToCheck()`, not part of `hasWork()`).
+- `Shift::HANDOVER_*`, `handoverRefused()`, `cashForNextShift()` (closing float + refused handover once);
+  `ShiftDesk::lastClosingFloat()` uses it. `ShiftRegister::handoverRefusedSentence()`; `previousShiftNotice()` says
+  "Refused ... Reason: ..." first, and an accepted handover. Texts `shift.handover_refused`, `_no_reason`, `_label`,
+  `handover_accepted` (en, bn).
+
 ## 1.3.0 - 2026-12-10
 
 Previous due on the sale receipt. Needs ERP 2.7.41 for the option names (works without: the rows show by default).

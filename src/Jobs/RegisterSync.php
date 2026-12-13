@@ -7,6 +7,8 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Rishadblack\SyllooPosCore\Facades\Settings;
 use Rishadblack\SyllooPosCore\Models\CashMovement;
@@ -26,7 +28,9 @@ use Throwable;
  * 2. cash put in or taken out goes up as `CashMovement`, against the shift's register session;
  * 3. a closed shift closes the register with the counted cash (`register/close`), once its sales and cash movements
  *    are in the ERP, so the ERP's expected cash has them; cash handed over to the main office goes with it
- *    (`handover_amount`, ../sylloo-erp-docs/erp/cash-handover.md "From the till's Close shift").
+ *    (`handover_amount`, ../sylloo-erp-docs/erp/cash-handover.md "From the till's Close shift");
+ * 4. a handover still in transit is asked about again (`register/sessions`, at most every few minutes): the
+ *    accountant accepts it, or refuses it with a reason and the cash goes back to the counter (owner 2026-12-10).
  *
  * Each run closes the earlier shifts before it opens new ones, and a new shift never adopts a session another shift
  * of this till still holds (`register_already_open`): it waits until that shift has closed it.
@@ -56,6 +60,17 @@ class RegisterSync implements ShouldBeUnique, ShouldQueue
      */
     public const HANDOVER_WAITS = ['cash_in_transit_not_set', 'main_cash_not_set'];
 
+    /** How long the till waits before it asks the office again about handovers in transit. */
+    public const HANDOVER_CHECK_SECONDS = 300;
+
+    /** An office without `register/sessions` (an older version) is asked again after this long. */
+    public const HANDOVER_CHECK_UNKNOWN_SECONDS = 21600;
+
+    /** Handovers older than this are no longer asked about. */
+    public const HANDOVER_CHECK_DAYS = 60;
+
+    public const HANDOVER_CHECK_KEY = 'pos.register.handover_check';
+
     public int $uniqueFor = 60;
 
     public function __construct()
@@ -71,6 +86,30 @@ class RegisterSync implements ShouldBeUnique, ShouldQueue
         return Shift::query()->where('register_status', self::TO_OPEN)->exists()
             || Shift::query()->where('register_status', self::OPEN)->whereNotNull('closed_at')->exists()
             || CashMovement::query()->whereNull('synced_at')->whereNull('sync_status')->exists();
+    }
+
+    /**
+     * Whether a handover is still in transit in the office and it is time to ask about it again (SendHeartbeat). Not
+     * part of hasWork(): a handover waiting for the accountant never holds a release or a reset.
+     */
+    public static function hasHandoversToCheck(): bool
+    {
+        return ! Cache::has(self::HANDOVER_CHECK_KEY) && self::handoversInTransit()->exists();
+    }
+
+    /**
+     * Closed shifts whose handover went to the office and is not accepted or refused yet.
+     *
+     * @return Builder<Shift>
+     */
+    protected static function handoversInTransit(): Builder
+    {
+        return Shift::query()
+            ->where('register_status', self::CLOSED)
+            ->whereNotNull('cash_register_session_id')
+            ->where('handover_amount', '>', 0)
+            ->where(fn (Builder $query) => $query->whereNull('handover_status')->orWhere('handover_status', Shift::HANDOVER_IN_TRANSIT))
+            ->where('closed_at', '>=', now()->subDays(self::HANDOVER_CHECK_DAYS));
     }
 
     public function handle(): void
@@ -89,6 +128,7 @@ class RegisterSync implements ShouldBeUnique, ShouldQueue
             Shift::query()->where('register_status', self::OPEN)->whereNotNull('closed_at')->oldest('closed_at')->get()->each(fn (Shift $shift) => $this->close($erp, $shift));
             Shift::query()->where('register_status', self::TO_OPEN)->oldest('opened_at')->get()->each(fn (Shift $shift) => $this->open($erp, $shift));
             $this->pushMovements($erp);
+            $this->checkHandovers($erp);
         } catch (Throwable $exception) {
             Log::info('Register sync: the ERP could not be reached: '.$exception->getMessage());
         }
@@ -215,12 +255,14 @@ class RegisterSync implements ShouldBeUnique, ShouldQueue
                 'handover_account' => $this->handoverAccount($response),
                 'erp_expected_cash' => $response->json('data.session.expected'),
                 'erp_difference' => $response->json('data.session.difference'),
+                ...$this->handoverAnswer((array) $response->json('data.session.handover')),
             ])->save(),
             // Closed before (a reply that was lost): the office answers with the session, its handover included.
             $code === 'register_closed' => $shift->forceFill([
                 'register_status' => self::CLOSED,
                 'register_message' => 'The register was already closed in the office.',
                 'handover_account' => $this->handoverAccount($response),
+                ...$this->handoverAnswer((array) $response->json('data.session.handover')),
             ])->save(),
             // The office can not take the handover until the accountant sets an account: nothing is closed there,
             // the close is tried again on the next run (the next shift waits for this one).
@@ -229,6 +271,68 @@ class RegisterSync implements ShouldBeUnique, ShouldQueue
             in_array($code, ['not_allowed', 'refused', 'invalid', 'register_not_found'], true) => $shift->forceFill(['register_status' => self::REFUSED, 'register_message' => $this->message($response, 'The office did not close the register; close it there.')])->save(),
             default => null,
         };
+    }
+
+    /**
+     * Asks the office again about the handovers still in transit (at most every HANDOVER_CHECK_SECONDS) and keeps what
+     * it did with each: accepted, or refused with its reason (the cash went back to the counter).
+     */
+    protected function checkHandovers(ErpApiService $erp): void
+    {
+        if (! self::handoversInTransit()->exists() || ! Cache::add(self::HANDOVER_CHECK_KEY, true, self::HANDOVER_CHECK_SECONDS)) {
+            return;
+        }
+
+        $shifts = self::handoversInTransit()->latest('closed_at')->limit(50)->get()->keyBy(fn (Shift $shift) => (string) $shift->cash_register_session_id);
+        $response = $erp->registerSessions($shifts->keys()->all());
+
+        if (in_array($response->status(), [404, 405], true)) {
+            // An office that does not answer this yet: asked again much later.
+            Cache::put(self::HANDOVER_CHECK_KEY, true, self::HANDOVER_CHECK_UNKNOWN_SECONDS);
+
+            return;
+        }
+
+        if (! $response->successful()) {
+            return;
+        }
+
+        foreach ((array) $response->json('data.sessions', []) as $session) {
+            $shift = is_array($session) ? $shifts->get((string) ($session['id'] ?? '')) : null;
+
+            if ($shift && is_array($session['handover'] ?? null)) {
+                $shift->forceFill($this->handoverAnswer($session['handover']))->save();
+            }
+        }
+    }
+
+    /**
+     * The handover's status in the office and, once refused, when and why (`handover.status`, `refused_at`,
+     * `refuse_reason`); nothing when the answer has no known status.
+     *
+     * @param  array<string, mixed>  $handover
+     * @return array<string, mixed>
+     */
+    protected function handoverAnswer(array $handover): array
+    {
+        $status = is_numeric($handover['status'] ?? null) ? (int) $handover['status'] : null;
+
+        if (! in_array($status, [Shift::HANDOVER_IN_TRANSIT, Shift::HANDOVER_ACCEPTED, Shift::HANDOVER_REFUSED], true)) {
+            return [];
+        }
+
+        // Just told: not asked again in this run.
+        Cache::add(self::HANDOVER_CHECK_KEY, true, self::HANDOVER_CHECK_SECONDS);
+
+        $refused = $status === Shift::HANDOVER_REFUSED;
+        $reason = $handover['refuse_reason'] ?? null;
+        $refusedAt = $handover['refused_at'] ?? null;
+
+        return [
+            'handover_status' => $status,
+            'handover_refuse_reason' => $refused && is_string($reason) && trim($reason) !== '' ? mb_substr(trim($reason), 0, 500) : null,
+            'handover_refused_at' => $refused ? (rescue(fn () => is_string($refusedAt) && $refusedAt !== '' ? Carbon::parse($refusedAt) : null, null, report: false) ?? now()) : null,
+        ];
     }
 
     /**

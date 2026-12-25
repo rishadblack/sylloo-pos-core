@@ -44,7 +44,13 @@ class CacheErpImages implements ShouldQueue
         User::class,
     ];
 
-    public int $tries = 1;
+    /**
+     * A till closed or restarted during a download leaves the job half done: the next worker takes it up again (images
+     * already cached are not downloaded twice). A real error still ends it at once.
+     */
+    public int $tries = 5;
+
+    public int $maxExceptions = 1;
 
     public int $timeout = 1800;
 

@@ -1,5 +1,11 @@
 <?php
 
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Queue\Events\JobFailed;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Schema;
 use Rishadblack\SyllooPosCore\Contracts\QueueWorkers;
 use Rishadblack\SyllooPosCore\Jobs\CacheErpImages;
 use Rishadblack\SyllooPosCore\Jobs\PullErpJob;
@@ -9,6 +15,7 @@ use Rishadblack\SyllooPosCore\Jobs\PullTerminalProfile;
 use Rishadblack\SyllooPosCore\Jobs\PushErpJob;
 use Rishadblack\SyllooPosCore\Jobs\RegisterSync;
 use Rishadblack\SyllooPosCore\Jobs\SendHeartbeat;
+use Rishadblack\SyllooPosCore\Models\Brand;
 use Rishadblack\SyllooPosCore\Services\LocalDataReset;
 use Rishadblack\SyllooPosCore\Services\TerminalReleaseSteps;
 use Rishadblack\SyllooPosCore\Support\TillQueues;
@@ -100,4 +107,31 @@ it('starts and stops the workers the till names', function () {
     app(TerminalReleaseSteps::class)->afterClean();
 
     expect($workers->calls)->toBe(['down:default', 'up:default', 'up:default']);
+});
+
+it('takes an image download up again after the till was closed in the middle of it', function () {
+    config(['queue.default' => 'database', 'queue.connections.database' => ['driver' => 'database', 'table' => 'jobs', 'queue' => 'default', 'retry_after' => 90, 'connection' => null]]);
+    Schema::dropIfExists('jobs');
+    Schema::create('jobs', function (Blueprint $table) {
+        $table->id();
+        $table->string('queue')->index();
+        $table->longText('payload');
+        $table->unsignedSmallInteger('attempts');
+        $table->unsignedInteger('reserved_at')->nullable();
+        $table->unsignedInteger('available_at');
+        $table->unsignedInteger('created_at');
+    });
+    $failed = [];
+    Event::listen(JobFailed::class, function (JobFailed $event) use (&$failed) {
+        $failed[] = $event->exception->getMessage();
+    });
+
+    CacheErpImages::dispatch(Brand::class, []);
+    // The worker took the job, and the till was closed.
+    expect(Queue::connection('database')->pop('images'))->not->toBeNull();
+
+    $this->travel(2)->minutes();
+    $this->artisan('queue:work', ['connection' => 'database', '--queue' => 'images', '--once' => true, '--sleep' => 0]);
+
+    expect($failed)->toBe([])->and(DB::table('jobs')->count())->toBe(0);
 });

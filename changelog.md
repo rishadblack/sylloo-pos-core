@@ -9,6 +9,9 @@ All notable changes to `rishadblack/sylloo-pos-core` are documented in this file
   thicker, for thermal printers that print Courier New pale. Sale and return receipts and the kitchen ticket each have
   their own; the due collection and the shift report follow the sale receipt.
 
+- **Image downloads** go on after the till was closed or restarted in the middle of one (`CacheErpImages`: 5 tries, one
+  exception); before, the job was reported as "attempted too many times".
+
 ## 1.5.0 - 2026-12-25
 
 Needs `rishadblack/sylloo-app-base` ^1.3 and, for Send diagnosis, ERP 2.8.6. An older ERP still gets the plain test.

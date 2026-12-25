@@ -37,6 +37,7 @@ function receiptContract(): array
         'show_item_vat' => 'show_line_vat', 'show_serials' => 'show_serials', 'show_warranty' => 'show_warranty',
         'show_amount_in_words' => 'show_amount_in_words', 'reprint_mark' => 'reprint_mark', 'header_text' => 'header_text',
         'footer_note' => 'footer_text', 'layout' => 'layout', 'font_size' => 'font_size',
+        'text_darkness' => 'text_darkness',
         // RD5 and the previous due (2026-12-10): the ERP's other options, same key on the till.
         ...collect([
             'title', 'header_note', 'show_customer_mobile', 'show_total_subtotal', 'show_total_vat', 'show_total_discount',

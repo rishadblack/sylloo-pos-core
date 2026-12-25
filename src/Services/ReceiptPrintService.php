@@ -472,6 +472,7 @@ class ReceiptPrintService
             'movements' => $shift->cashMovements()->oldest()->get(),
             'cashier' => (string) ($shift->user?->name ?? ''),
             'shop' => $this->storeSettings(),
+            'options' => $settings,
             'paperWidth' => (int) ($settings['paper_width'] ?? 80),
         ])->render();
 

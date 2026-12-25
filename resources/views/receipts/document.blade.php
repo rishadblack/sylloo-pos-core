@@ -36,6 +36,7 @@
             font-family: "Courier New", Courier, monospace;
             font-size: {{ $fontSize }}px;
             line-height: 1.35;
+            {{ \Rishadblack\SyllooPosCore\Services\ReceiptDesign::darknessCss($options) }}
         }
         .center { text-align: center; }
         .right { text-align: right; }

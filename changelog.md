@@ -2,6 +2,13 @@
 
 All notable changes to `rishadblack/sylloo-pos-core` are documented in this file.
 
+## 1.6.0 - Unreleased
+
+- **Text darkness** (owner 2026-12-25, `../sylloo-erp-docs/pos/receipt-design.md`): the ERP's receipt option
+  `text_darkness` (normal / dark / extra_dark, default normal: prints as before) makes the text bold, or bold and
+  thicker, for thermal printers that print Courier New pale. Sale and return receipts and the kitchen ticket each have
+  their own; the due collection and the shift report follow the sale receipt.
+
 ## 1.5.0 - 2026-12-25
 
 Needs `rishadblack/sylloo-app-base` ^1.3 and, for Send diagnosis, ERP 2.8.6. An older ERP still gets the plain test.

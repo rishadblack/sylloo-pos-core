@@ -247,3 +247,31 @@ it('lists the title, header note and the ERP\'s words on the read-only design ca
         ->and($card['switches'])->toHaveKeys(['show_customer_mobile', 'show_total_due', 'show_print_time'])
         ->and(app(SettingsDesk::class)->switchGroups())->toHaveCount(5);
 });
+
+it('prints the receipt text darker when the ERP asks for it, and as before without a known choice', function (mixed $choice, string $css) {
+    tillProfile(['receipt' => ['version' => 'v1', 'options' => ['text_darkness' => $choice]]]);
+
+    [$html] = rd5Print(rd5Order());
+
+    expect($html)->toContain('.shop-name');
+
+    $body = str($html)->betweenFirst("body {\n", '}')->value();
+
+    $css === ''
+        ? expect($body)->not->toContain('font-weight')->not->toContain('text-stroke')
+        : expect($body)->toContain($css);
+})->with([
+    'normal' => ['normal', ''],
+    'dark' => ['dark', 'font-weight: bold;'],
+    'extra dark' => ['extra_dark', 'font-weight: bold; -webkit-text-stroke: 0.3px #000;'],
+    'unknown' => ['red;} body {display:none', ''],
+    'not text' => [['dark'], ''],
+]);
+
+it('takes the return receipt\'s and the kitchen ticket\'s own darkness', function () {
+    expect(ReceiptDesign::forReturn(['text_darkness' => 'dark'], ['text_darkness' => 'extra_dark'])['text_darkness'])->toBe('dark')
+        ->and(ReceiptDesign::forReturn(null, ['text_darkness' => 'extra_dark'])['text_darkness'])->toBe('extra_dark')
+        ->and(ReceiptDesign::forKitchen(['text_darkness' => 'dark'])['text_darkness'])->toBe('dark')
+        ->and(ReceiptDesign::forKitchen([])['text_darkness'])->toBe('normal')
+        ->and(ReceiptDesign::darknessCss(ReceiptDesign::forKitchen(null)))->toBe('');
+});

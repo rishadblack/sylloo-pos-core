@@ -50,6 +50,28 @@
             "position": "Layout"
         },
         {
+            "id": "text_darkness",
+            "label": "Text darkness",
+            "type": "select",
+            "default": "normal",
+            "options": [
+                {
+                    "label": "Normal",
+                    "value": "normal"
+                },
+                {
+                    "label": "Dark",
+                    "value": "dark"
+                },
+                {
+                    "label": "Extra dark",
+                    "value": "extra_dark"
+                }
+            ],
+            "info": "For receipts that print pale: Dark prints every text bold, Extra dark thickens it further.",
+            "position": "Layout"
+        },
+        {
             "id": "show_logo",
             "label": "Logo",
             "type": "select",

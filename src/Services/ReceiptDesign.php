@@ -42,6 +42,8 @@ class ReceiptDesign
         'footer_text' => 'footer_note',
         'layout' => 'layout',
         'font_size' => 'font_size',
+        // How dark the text prints, for a thermal printer that prints the thin letters pale (owner 2026-12-25).
+        'text_darkness' => 'text_darkness',
         // RD5: the ERP's other options, honoured by the tills too.
         'title' => 'title',
         'header_note' => 'header_note',
@@ -112,6 +114,7 @@ class ReceiptDesign
         'footer_text' => 'Thank you for shopping with us!',
         'layout' => 'standard',
         'font_size' => 'normal',
+        'text_darkness' => 'normal',
         'title' => 'Receipt',
         'header_note' => null,
         'show_customer_mobile' => false,
@@ -166,6 +169,7 @@ class ReceiptDesign
      */
     public const KITCHEN_OPTIONS = [
         'title' => 'title',
+        'text_darkness' => 'text_darkness',
         'show_cashier' => 'show_served_by',
         'label_served_by' => 'label_served_by',
     ];
@@ -177,6 +181,7 @@ class ReceiptDesign
      */
     public const KITCHEN_DEFAULTS = [
         'title' => 'Kitchen Ticket',
+        'text_darkness' => 'normal',
         'show_cashier' => true,
         'label_served_by' => 'Served by',
     ];
@@ -188,6 +193,7 @@ class ReceiptDesign
      */
     public const KITCHEN_WITHOUT_OPTIONS = [
         'title' => null,
+        'text_darkness' => 'normal',
         'show_cashier' => true,
         'label_served_by' => null,
     ];
@@ -201,6 +207,18 @@ class ReceiptDesign
 
     /** @var list<string> */
     public const FONT_SIZES = ['normal', 'large'];
+
+    /**
+     * The choices of `text_darkness`, each with the CSS it adds to the receipt's body: the letters are always black, but
+     * Courier New is so thin that a thermal head prints it pale, so darker means thicker.
+     *
+     * @var array<string, string>
+     */
+    public const TEXT_DARKNESS = [
+        'normal' => '',
+        'dark' => 'font-weight: bold;',
+        'extra_dark' => 'font-weight: bold; -webkit-text-stroke: 0.3px #000;',
+    ];
 
     /**
      * The choices of `show_previous_due`: always, only when the customer owed something (or had an advance), never.
@@ -325,6 +343,16 @@ class ReceiptDesign
     }
 
     /**
+     * The CSS of a design's text darkness for the receipt's body; none for normal or an unknown choice.
+     *
+     * @param  array<string, mixed>  $design
+     */
+    public static function darknessCss(array $design): string
+    {
+        return self::TEXT_DARKNESS[$design['text_darkness'] ?? 'normal'] ?? '';
+    }
+
+    /**
      * The printed words (`label_*`), by till key.
      *
      * @return list<string>
@@ -358,6 +386,7 @@ class ReceiptDesign
         return match ($key) {
             'layout' => is_string($value) && array_key_exists($value, ReceiptPrintService::LAYOUTS) ? $value : $default,
             'font_size' => is_string($value) && in_array($value, self::FONT_SIZES, true) ? $value : $default,
+            'text_darkness' => is_string($value) && array_key_exists($value, self::TEXT_DARKNESS) ? $value : $default,
             'show_previous_due' => is_string($value) && in_array($value, self::PREVIOUS_DUE_CHOICES, true) ? $value : $default,
             'header_text' => self::text($value, self::MAX_HEADER),
             'footer_text' => self::text($value, self::MAX_FOOTER),

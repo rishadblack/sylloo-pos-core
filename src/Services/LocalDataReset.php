@@ -47,7 +47,7 @@ class LocalDataReset
      *
      * @var list<string>
      */
-    private const SHOP_DIRECTORIES = ['advertisements', 'invoices', 'exports'];
+    private const SHOP_DIRECTORIES = ['advertisements', 'invoices', 'exports', 'print-jobs', 'print-pages'];
 
     /**
      * Till settings that belong to the computer, not to the business: kept when a released device cleans itself
@@ -140,6 +140,7 @@ class LocalDataReset
         }
 
         $this->deleteLogs();
+        StepRecorder::forget();
 
         // The till's own folders (the PC till: its compiled code cache): the same for every business, but nothing local
         // outlives a fresh start. A file a running

@@ -20,6 +20,7 @@ use Rishadblack\SyllooAppBase\Release\DeviceRelease as BaseDeviceRelease;
 use Rishadblack\SyllooAppBase\Update\AppUpdateService as BaseAppUpdateService;
 use Rishadblack\SyllooPosCore\Contracts\CustomerDisplayScreen;
 use Rishadblack\SyllooPosCore\Contracts\DrawerKick;
+use Rishadblack\SyllooPosCore\Contracts\PrinterDiagnosis;
 use Rishadblack\SyllooPosCore\Contracts\QueueWorkers;
 use Rishadblack\SyllooPosCore\Contracts\ReceiptBarcode;
 use Rishadblack\SyllooPosCore\Contracts\ReceiptPrinter;
@@ -29,6 +30,7 @@ use Rishadblack\SyllooPosCore\Defaults\Code128ReceiptBarcode;
 use Rishadblack\SyllooPosCore\Defaults\NullCustomerDisplayScreen;
 use Rishadblack\SyllooPosCore\Defaults\NullQueueWorkers;
 use Rishadblack\SyllooPosCore\Defaults\NullReceiptPrinter;
+use Rishadblack\SyllooPosCore\Defaults\WindowsPrinterDiagnosis;
 use Rishadblack\SyllooPosCore\Defaults\WindowsRawDrawerKick;
 use Rishadblack\SyllooPosCore\Http\FollowBusinessAddress;
 use Rishadblack\SyllooPosCore\Models\Product;
@@ -70,6 +72,7 @@ class SyllooPosCoreServiceProvider extends ServiceProvider
         $this->app->bindIf(CustomerDisplayScreen::class, NullCustomerDisplayScreen::class, true);
         $this->app->bindIf(ReceiptBarcode::class, Code128ReceiptBarcode::class, true);
         $this->app->bindIf(DrawerKick::class, WindowsRawDrawerKick::class, true);
+        $this->app->bindIf(PrinterDiagnosis::class, WindowsPrinterDiagnosis::class, true);
 
         $this->answerTheSharedBase();
 

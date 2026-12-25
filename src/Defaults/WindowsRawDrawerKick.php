@@ -5,6 +5,7 @@ namespace Rishadblack\SyllooPosCore\Defaults;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Process;
 use Rishadblack\SyllooPosCore\Contracts\DrawerKick;
+use Rishadblack\SyllooPosCore\Printing\NetworkPrinter;
 use Throwable;
 
 /**
@@ -17,6 +18,14 @@ class WindowsRawDrawerKick implements DrawerKick
     public function kick(array $bytes, ?string $printer): bool
     {
         try {
+            // A printer on the shop's network takes the same bytes over the network.
+            if (NetworkPrinter::isTarget($printer)) {
+                $network = NetworkPrinter::parse($printer);
+                $network?->send(pack('C*', ...$bytes));
+
+                return $network !== null;
+            }
+
             $result = Process::timeout(15)
                 ->env(['SYLLOO_DRAWER_PRINTER' => (string) $printer, 'SYLLOO_DRAWER_BYTES' => implode(',', $bytes)])
                 ->run(['powershell', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', base64_encode(mb_convert_encoding(self::script(), 'UTF-16LE', 'UTF-8'))]);

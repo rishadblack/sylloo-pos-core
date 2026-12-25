@@ -2,7 +2,22 @@
 
 All notable changes to `rishadblack/sylloo-pos-core` are documented in this file.
 
-## Unreleased
+## 1.5.0 - 2026-12-25
+
+Needs `rishadblack/sylloo-app-base` ^1.3 and, for Send diagnosis, ERP 2.8.6. An older ERP still gets the plain test.
+
+- **Till diagnosis** (`../sylloo-erp-docs/erp/device-api.md` "Connection test"): `device_test` with `diagnose` sends the
+  report of the new `TillDiagnosis` (app, till, sync, network, printing, settings without secrets, last steps, last 50
+  different warnings and errors; private data taken out); `print_test` prints two test slips per printer. It runs in the
+  queue (`DiagnosisRun`, `Jobs\RunDiagnosis`). New contract `PrinterDiagnosis` (default `WindowsPrinterDiagnosis`; the
+  phone answers its own). Texts `diagnosis_*` (en, bn).
+- **Last steps**: `StepRecorder` keeps the last 100 steps of the till (names and outcomes only, never typed text) in
+  `storage/app/till-steps.log`; `LocalDataReset` removes it.
+- **Printing without the driver**: new `Printing\EscPos` (raster bytes of a picture, needs gd only when used),
+  `Printing\WindowsRawPrinter` (RAW job, virtual printers refused) and `Printing\NetworkPrinter` (`net:ip:port`, private
+  addresses only). `print_mode` may be `direct` or `browser`; `ReceiptPrintService::sendHtml()` (kitchen) keeps `direct`
+  and is silent for every other mode. `ReceiptPrintService::$problem` holds the reason of a refused print. The drawer
+  kick takes a network printer.
 
 ## 1.4.0 - 2026-12-13
 

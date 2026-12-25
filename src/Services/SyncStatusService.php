@@ -98,6 +98,7 @@ class SyncStatusService
     {
         if (cache('connection_status') !== $status) {
             cache()->put('connection_status', $status);
+            StepRecorder::record(StepRecorder::CONNECTION, $status);
 
             self::notifyChanged();
         }

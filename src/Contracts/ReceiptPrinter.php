@@ -13,7 +13,7 @@ interface ReceiptPrinter
      * Print the page. Throws when it can not be handed to the printer.
      *
      * @param  string|null  $printer  the printer's name; null: the system's default printer
-     * @param  array{print_mode: string, copies: int|string, margins: string, paper_width: int|string}  $settings  the receipt settings: `print_mode` silent or dialog, `copies`, `margins` (Electron's margin type), `paper_width` in mm
+     * @param  array{print_mode: string, copies: int|string, margins: string, paper_width: int|string}  $settings  the receipt settings: `print_mode` silent, dialog, direct or browser (the last two only on the PC till), `copies`, `margins` (Electron's margin type), `paper_width` in mm
      */
     public function print(string $html, ?string $printer, array $settings): void;
 

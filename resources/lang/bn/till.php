@@ -46,6 +46,14 @@ return [
     'erp_test_problems' => 'Sylloo এই টিল পরীক্ষা করেছে: :countটি যাচাই পাস করেনি। Sylloo-তে Settings › Devices দেখুন।|Sylloo এই টিল পরীক্ষা করেছে: :countটি যাচাই পাস করেনি। Sylloo-তে Settings › Devices দেখুন।',
     'erp_test_passed' => 'Sylloo এই টিল পরীক্ষা করেছে: সব ঠিক আছে।',
 
+    // The till's own Send diagnosis (TillDiagnosis).
+    'diagnosis_title' => 'সমস্যা যাচাই',
+    'diagnosis_help' => 'এই টিল, এর সিঙ্ক ও প্রিন্টার যাচাই করে শেষ ধাপগুলোসহ রিপোর্ট আপনার Sylloo-তে পাঠায় (Settings › Devices)। এতে কোনো বিক্রি, গ্রাহক বা পাসওয়ার্ড থাকে না।',
+    'diagnosis_send' => 'রিপোর্ট পাঠান',
+    'diagnosis_running' => 'টিল যাচাই হচ্ছে। আপনি বিক্রি চালিয়ে যেতে পারেন; রিপোর্ট নিজে থেকেই Sylloo-তে যাবে।',
+    'diagnosis_sent' => 'রিপোর্ট পাঠানো হয়েছে। Sylloo সাপোর্টকে জানান।',
+    'diagnosis_not_sent' => 'রিপোর্ট পাঠানো যায়নি। ইন্টারনেট সংযোগ দেখে এক মিনিট পরে আবার চেষ্টা করুন।',
+
     // The sync with the office (SyncDesk).
     'sync_state_signed_out' => 'কেউ সাইন ইন করেননি: বিক্রি অপেক্ষায় আছে',
     'sync_state_syncing' => 'এখন সিঙ্ক হচ্ছে',

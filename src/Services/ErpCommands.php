@@ -154,6 +154,8 @@ class ErpCommands
         $action = $data['action'] ?? null;
         $default = TillQueues::name(TillQueues::DEFAULT);
 
+        StepRecorder::record(StepRecorder::COMMAND, is_string($action) ? $action : '?');
+
         switch ($action) {
             case 'sync':
                 QueueWorker::up($default);
@@ -301,6 +303,14 @@ class ErpCommands
 
         if (! is_string($testId) || preg_match('/\A[0-9A-Za-z]{10,40}\z/', $testId) !== 1) {
             return ErpCommandOutcome::nothing();
+        }
+
+        // Diagnose (ERP Settings › Devices) takes longer, so it runs on the worker; test slips only when the ERP says so
+        // in as many words.
+        if (($data['data']['diagnose'] ?? null) === true) {
+            app(DiagnosisRun::class)->start($testId, ($data['data']['print_test'] ?? null) === true);
+
+            return ErpCommandOutcome::notice(__('till.diagnosis_title'), __('till.diagnosis_running'), 'info');
         }
 
         $result = app(DeviceTestRunner::class)->run($testId);

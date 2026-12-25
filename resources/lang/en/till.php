@@ -47,6 +47,14 @@ return [
     'erp_test_problems' => 'Sylloo tested this till: :count check did not pass. See Settings › Devices in Sylloo.|Sylloo tested this till: :count checks did not pass. See Settings › Devices in Sylloo.',
     'erp_test_passed' => 'Sylloo tested this till: everything works.',
 
+    // The till's own Send diagnosis (TillDiagnosis).
+    'diagnosis_title' => 'Diagnosis',
+    'diagnosis_help' => 'Checks this till, its sync and its printers and sends the report with the last steps to your Sylloo (Settings › Devices). No sales, customers or passwords are in it.',
+    'diagnosis_send' => 'Send diagnosis',
+    'diagnosis_running' => 'Checking this till. You can go on selling; the report goes to Sylloo by itself.',
+    'diagnosis_sent' => 'Diagnosis sent. Tell Sylloo support that it is there.',
+    'diagnosis_not_sent' => 'The diagnosis could not be sent. Check the internet connection and try again in a minute.',
+
     // The sync with the office (SyncDesk).
     'sync_state_signed_out' => 'Nobody is signed in: sales wait',
     'sync_state_syncing' => 'Syncing now',

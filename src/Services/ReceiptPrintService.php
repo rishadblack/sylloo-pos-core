@@ -17,6 +17,7 @@ use Rishadblack\SyllooPosCore\Models\PaymentMethod;
 use Rishadblack\SyllooPosCore\Models\Setting;
 use Rishadblack\SyllooPosCore\Models\Shift;
 use Rishadblack\SyllooPosCore\Models\Transaction;
+use Rishadblack\SyllooPosCore\Printing\NetworkPrinter;
 use Rishadblack\SyllooPosCore\Receipts\ReceiptOrderData;
 use Rishadblack\SyllooPosCore\Support\AmountInWords;
 use Rishadblack\SyllooPosCore\Support\PracticeMode;
@@ -102,6 +103,18 @@ class ReceiptPrintService
     public const MIN_SCALE = 50;
 
     public const MAX_SCALE = 150;
+
+    /** Through the printer's driver, without asking. */
+    public const MODE_SILENT = 'silent';
+
+    /** Past the Windows driver, as a picture for an ESC/POS printer (the PC till). */
+    public const MODE_DIRECT = 'direct';
+
+    /** Receipts and shift reports in the computer's browser (the PC till); a kitchen ticket never. */
+    public const MODE_BROWSER = 'browser';
+
+    /** Why the last page was not printed, for the notice; null when it was. */
+    public ?string $problem = null;
 
     /**
      * The printer settings a till keeps (setting `receipt_<key>`, {@see Setting::RECEIPT_DEFAULTS}); `paper_width` is
@@ -394,7 +407,7 @@ class ReceiptPrintService
         try {
             $html = $this->render($order, $settings, $store, $reprint);
 
-            $this->printer()->print($html, $this->printerName($settings['printer']), $settings);
+            $this->handOver('receipt', $html, $this->printerName($settings['printer']), $settings);
 
             return true;
         } catch (Throwable $exception) {
@@ -422,12 +435,17 @@ class ReceiptPrintService
     /**
      * Send a finished printout to a printer (null: the receipt printer), always silently, never with the print dialog.
      * Throws when it can not be handed to the printer; the caller keeps the work and says so.
+     *
+     * @param  array<string, mixed>|null  $settings  the till's own when null
      */
-    public function sendHtml(string $html, ?string $printerName, int $copies = 1): void
+    public function sendHtml(string $html, ?string $printerName, int $copies = 1, ?array $settings = null): void
     {
-        $settings = $this->settings();
+        $settings ??= $this->settings();
 
-        $this->printer()->print($html, $this->printerName($printerName ?: $settings['printer']), [...$settings, 'print_mode' => 'silent', 'copies' => $copies]);
+        // Nobody stands at a kitchen printer to answer a dialog or a browser window; a direct till prints directly here too.
+        $mode = $settings['print_mode'] === self::MODE_DIRECT ? self::MODE_DIRECT : self::MODE_SILENT;
+
+        $this->handOver('page', $html, $this->printerName($printerName ?: $settings['printer']), [...$settings, 'print_mode' => $mode, 'copies' => $copies]);
     }
 
     /**
@@ -472,7 +490,7 @@ class ReceiptPrintService
         $settings = $this->settings();
 
         try {
-            $this->printer()->print($this->renderShiftReport($shift, $final), $this->printerName($settings['printer']), [...$settings, 'copies' => 1]);
+            $this->handOver('shift_report', $this->renderShiftReport($shift, $final), $this->printerName($settings['printer']), [...$settings, 'copies' => 1]);
 
             return true;
         } catch (Throwable $exception) {
@@ -613,6 +631,29 @@ class ReceiptPrintService
     /**
      * The printer the till answers with (the PC till prints the page with Electron).
      */
+    /**
+     * Give a page to the printer, and keep whether it took it among the last steps ({@see StepRecorder}).
+     *
+     * @param  array<string, mixed>  $settings
+     */
+    protected function handOver(string $what, string $html, ?string $printerName, array $settings): void
+    {
+        $this->problem = null;
+        $mode = (string) ($settings['print_mode'] ?? self::MODE_SILENT);
+        $way = $mode !== self::MODE_BROWSER && NetworkPrinter::isTarget($printerName) ? 'network' : $mode;
+
+        try {
+            $this->printer()->print($html, $printerName, $settings);
+        } catch (Throwable $exception) {
+            $this->problem = $exception->getMessage();
+            StepRecorder::record(StepRecorder::PRINT, $what.'.'.$way, 'refused');
+
+            throw $exception;
+        }
+
+        StepRecorder::record(StepRecorder::PRINT, $what.'.'.$way, 'sent');
+    }
+
     protected function printer(): ReceiptPrinter
     {
         return app(ReceiptPrinter::class);

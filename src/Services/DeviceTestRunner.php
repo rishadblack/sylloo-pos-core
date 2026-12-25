@@ -11,7 +11,8 @@ use Rishadblack\SyllooAppBase\Erp\DeviceApi;
  * It arrives on the terminal's socket as the command `device_test`; the till checks itself and answers with
  * `POST device/api/v1/test-result`. The shared checks are the base's ({@see BaseDeviceTestRunner}: `connection`,
  * `socket`, `notification`); the till adds `heartbeat` (the health report is taken), `sales_queue` (no refused sales)
- * and one `sync.<Model>` per data type the till pulls (pulled at least once).
+ * and one `sync.<Model>` per data type the till pulls (pulled at least once). When the ERP asks for a diagnosis, and
+ * from the till's own Send diagnosis, the report of {@see TillDiagnosis} goes along.
  */
 class DeviceTestRunner extends BaseDeviceTestRunner
 {
@@ -53,5 +54,13 @@ class DeviceTestRunner extends BaseDeviceTestRunner
         }
 
         return $checks;
+    }
+
+    /**
+     * @return array{checks: list<array{key: string, ok: bool, detail?: string}>, report: array<string, mixed>|null}|null
+     */
+    protected function diagnosis(bool $printTest): ?array
+    {
+        return app(TillDiagnosis::class)->make($printTest);
     }
 }

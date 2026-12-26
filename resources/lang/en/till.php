@@ -22,6 +22,12 @@ return [
 
     // Baki: a sale left owing (SaleDesk::completeOnBaki()).
     'amount_not_negative' => 'The amount can not be negative.',
+    'amount_too_large' => 'The amount is too large.',
+    'quantity_too_large' => 'The quantity is too large (at most :max). Check that no barcode was typed there.',
+    'total_too_large' => 'The total is too large for one sale. Check the quantities and prices.',
+    'return_line_invalid' => 'Enter how many :name come back and the refund of one as numbers, not below 0.',
+    'sale_too_large' => 'This sale is too large',
+    'too_many_lines' => 'One sale can have at most :max lines. Save this one and start another.',
     'baki_needs_customer' => 'Baki needs a customer: choose or add the customer first.',
     'baki_nothing_owed' => 'Nothing is left owing: take it as cash.',
     'baki_due_date_required' => 'The customer owes :amount: set a due date.',
@@ -32,6 +38,9 @@ return [
     'customer_mobile_required' => 'Enter the customer\'s mobile number.',
     'customer_mobile_invalid' => 'Enter the mobile number in digits only (6 to 20).',
     'customer_name_required' => 'Enter the customer\'s name.',
+    'customer_name_too_long' => 'The customer\'s name is too long (at most 191 characters).',
+    'customer_email_invalid' => 'This email address is not right. Correct it or leave it empty.',
+    'customer_address_too_long' => 'The address is too long (at most 500 characters).',
 
     // An order's sync state (OrdersDesk).
     'order_synced' => 'Sent',

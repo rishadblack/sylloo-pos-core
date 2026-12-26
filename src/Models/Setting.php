@@ -7,10 +7,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Rishadblack\SyllooPosCore\Database\Factories\SettingFactory;
 use Rishadblack\SyllooPosCore\Services\ReceiptDesign;
+use Rishadblack\SyllooPosCore\Support\SettingValues;
 
 /**
  * A terminal setting: one row per parameter.
- * Values are stored as text; booleans as "1" / "0".
+ * Values are stored as text; booleans as "1" / "0". They are read together, once per request or job ({@see SettingValues}).
  */
 class Setting extends Model
 {
@@ -109,9 +110,9 @@ class Setting extends Model
      */
     public static function valuesOf(array $parameters): array
     {
-        $defaults = array_intersect_key(static::defaults(), array_flip($parameters));
+        $wanted = array_flip($parameters);
 
-        return array_merge($defaults, static::whereIn('parameter', $parameters)->pluck('value', 'parameter')->all());
+        return array_merge(array_intersect_key(static::defaults(), $wanted), array_intersect_key(app(SettingValues::class)->all(), $wanted));
     }
 
     /**
@@ -119,13 +120,13 @@ class Setting extends Model
      */
     public static function valueOf(string $parameter, ?string $default = null): ?string
     {
-        $setting = static::where('parameter', $parameter)->first();
-
-        if ($setting) {
-            return $setting->value;
+        foreach ([app(SettingValues::class)->all(), static::defaults()] as $values) {
+            if (array_key_exists($parameter, $values)) {
+                return $values[$parameter];
+            }
         }
 
-        return array_key_exists($parameter, static::defaults()) ? static::defaults()[$parameter] : $default;
+        return $default;
     }
 
     /**
@@ -134,6 +135,7 @@ class Setting extends Model
     public static function put(string $parameter, string|int|float|bool|null $value): void
     {
         static::updateOrCreate(['parameter' => $parameter], ['value' => static::encode($value)]);
+        app(SettingValues::class)->forget();
     }
 
     /**

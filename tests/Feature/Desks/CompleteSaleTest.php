@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Rishadblack\SyllooPosCore\Actions\CompleteSale;
 use Rishadblack\SyllooPosCore\Desks\SaleDesk;
+use Rishadblack\SyllooPosCore\Desks\SaleRefused;
 use Rishadblack\SyllooPosCore\Jobs\PushErpJob;
 use Rishadblack\SyllooPosCore\Models\Order;
 use Rishadblack\SyllooPosCore\Models\OrderItem;
@@ -127,4 +128,16 @@ it('seals each sale after the last one of the till', function () {
 
     expect($second->chain_prev_hash)->toBe($first->chain_hash)
         ->and($second->chain_hash)->toBe(SaleChain::hash($first->chain_hash, 2, $second->code, $second->net_amount, (string) $second->getRawOriginal('chain_signed_at')));
+});
+
+it('refuses an amount no sale can have: a cash payment, a part payment, an extra charge', function () {
+    $desk = deskWithTea();
+    $cash = tillCash();
+    $barcode = 8901234567890.0;
+
+    expect(fn () => $desk->complete($cash, $barcode))->toThrow(SaleRefused::class, __('till.amount_too_large'))
+        ->and(fn () => $desk->addPayment([], $cash, $barcode))->toThrow(SaleRefused::class, __('till.amount_too_large'))
+        ->and(fn () => $desk->setCharge('8901234567890'))->toThrow(SaleRefused::class, __('till.amount_too_large'))
+        ->and(Order::query()->count())->toBe(0)
+        ->and($desk->isEmpty())->toBeFalse();
 });

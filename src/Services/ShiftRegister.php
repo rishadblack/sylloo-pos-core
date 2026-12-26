@@ -2,6 +2,7 @@
 
 namespace Rishadblack\SyllooPosCore\Services;
 
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -103,14 +104,21 @@ class ShiftRegister
             return $shift->totals;
         }
 
-        $orders = Order::query()->where('shift_id', $shift->id)->where('type', 1)->notDraft()->get(['id', 'net_amount', 'discount_amount', 'vat_amount', 'due_amount', 'pay_change_amount']);
-        $returns = Order::query()->where('shift_id', $shift->id)->where('type', SaleReturns::TYPE)->notDraft()->get(['id', 'net_amount']);
-        $payments = $this->byMethod($orders->pluck('id')->all());
-        $refunds = $this->byMethod($returns->pluck('id')->all(), storeCredit: false);
-        $storeCredit = round((float) Transaction::query()->whereIn('order_id', $returns->pluck('id'))->where('store_credit', true)->sum('amount'), 2);
-        // Old dues customers paid without a sale (DueCollections): their cash is drawer cash like a sale's.
-        $collections = Order::query()->where('shift_id', $shift->id)->where('type', DueCollections::TYPE)->notDraft()->get(['id', 'net_amount']);
-        $collected = $collections->isEmpty() ? [] : $this->byMethod($collections->pluck('id')->all());
+        // Everything rung up in the shift in one read: sales, returns and old dues customers paid without a sale
+        // (DueCollections; their cash is drawer cash like a sale's).
+        $rungUp = Order::query()->where('shift_id', $shift->id)->whereIn('type', [1, SaleReturns::TYPE, DueCollections::TYPE])->notDraft()
+            ->get(['id', 'type', 'net_amount', 'discount_amount', 'vat_amount', 'due_amount', 'pay_change_amount', 'paid_amount', 'sync_status'])
+            ->groupBy('type');
+        $orders = $rungUp->get(1, new Collection);
+        $returns = $rungUp->get(SaleReturns::TYPE, new Collection);
+        $collections = $rungUp->get(DueCollections::TYPE, new Collection);
+
+        $paid = $rungUp->isEmpty() ? new Collection : $this->paidByMethod($shift);
+        [$creditRefunds, $moneyRefunds] = $paid->get(SaleReturns::TYPE, new Collection)->partition(fn (array $row) => $row['store_credit']);
+        $payments = $this->byMethod($paid->get(1, new Collection));
+        $refunds = $this->byMethod($moneyRefunds);
+        $storeCredit = round((float) $creditRefunds->sum('total'), 2);
+        $collected = $this->byMethod($paid->get(DueCollections::TYPE, new Collection));
         $cashCollected = round(collect($collected)->where('cash', true)->sum('amount'), 2);
         $cashRefunded = round(collect($refunds)->where('cash', true)->sum('amount'), 2);
 
@@ -130,9 +138,7 @@ class ShiftRegister
         $openTables = app(TableBills::class)->totals();
         // Sales and collections the office keeps for a manager to check (erp: §8q item 5): their money is in the drawer
         // and counts in the expected cash; the office books them once checked.
-        $waiting = Order::query()->where('shift_id', $shift->id)->whereIn('type', [1, DueCollections::TYPE])->notDraft()
-            ->where('sync_status', Order::SYNC_STATUS_WITH_ISSUES)
-            ->get(['id', 'paid_amount']);
+        $waiting = $orders->concat($collections)->where('sync_status', Order::SYNC_STATUS_WITH_ISSUES);
 
         return [
             'sales_count' => $orders->count(),
@@ -168,33 +174,54 @@ class ShiftRegister
     }
 
     /**
-     * The payments of the given orders by method (largest first), what was handed over; store credit (paid with it,
-     * or refunds kept as it) is a line of its own, or left out when asked.
+     * What was handed over in the shift, by order type, then per payment method and store credit or not.
      *
-     * @param  list<string>  $orderIds
+     * @return Collection<int, Collection<int, array{type: int, method: string, cash: bool, store_credit: bool, total: float}>>
+     */
+    protected function paidByMethod(Shift $shift): Collection
+    {
+        $rows = Transaction::query()
+            ->join('orders', 'orders.id', '=', 'transactions.order_id')
+            ->where('orders.shift_id', $shift->id)
+            ->whereIn('orders.type', [1, SaleReturns::TYPE, DueCollections::TYPE])
+            ->where('orders.status', '!=', Order::STATUS_DRAFT)
+            ->whereNull('orders.deleted_at')
+            ->selectRaw('orders.type as order_type, transactions.payment_method_id as method_id, transactions.store_credit as store_credit, SUM(transactions.amount) as total')
+            ->groupBy('orders.type', 'transactions.payment_method_id', 'transactions.store_credit')
+            ->orderBy('orders.type')->orderBy('transactions.payment_method_id')->orderBy('transactions.store_credit')
+            ->toBase()
+            ->get();
+
+        $methods = $rows->isEmpty() ? new Collection : PaymentMethod::withTrashed()->get()->keyBy('id');
+
+        return $rows->map(function (object $row) use ($methods) {
+            $method = $row->store_credit ? null : $methods->get($row->method_id);
+
+            return [
+                'type' => (int) $row->order_type,
+                'method' => $row->store_credit ? 'Store credit' : (string) ($method?->name ?? 'Other'),
+                'cash' => (bool) $method?->isCash(),
+                'store_credit' => (bool) $row->store_credit,
+                'total' => (float) $row->total,
+            ];
+        })->groupBy('type');
+    }
+
+    /**
+     * Payments by method (largest first), store credit as a line of its own.
+     *
+     * @param  Collection<int, array{type: int, method: string, cash: bool, store_credit: bool, total: float}>  $rows
      * @return list<array{method: string, cash: bool, amount: float}>
      */
-    protected function byMethod(array $orderIds, ?bool $storeCredit = null): array
+    protected function byMethod(Collection $rows): array
     {
-        $methods = PaymentMethod::withTrashed()->get()->keyBy('id');
-
-        return Transaction::query()
-            ->whereIn('order_id', $orderIds)
-            ->when($storeCredit !== null, fn ($query) => $query->where('store_credit', $storeCredit))
-            ->selectRaw('payment_method_id, store_credit, SUM(amount) as total')
-            ->groupBy('payment_method_id', 'store_credit')
-            ->get()
-            ->map(function ($row) use ($methods) {
-                if ($row->store_credit) {
-                    return ['method' => 'Store credit', 'cash' => false, 'amount' => round((float) $row->total, 2)];
-                }
-
-                $method = $methods->get($row->payment_method_id);
-
-                return ['method' => (string) ($method?->name ?? 'Other'), 'cash' => (bool) $method?->isCash(), 'amount' => round((float) $row->total, 2)];
-            })
+        return $rows
             ->groupBy(fn (array $row) => $row['method'].'|'.(int) $row['cash'])
-            ->map(fn ($rows) => [...$rows->first(), 'amount' => round((float) $rows->sum('amount'), 2)])
+            ->map(fn (Collection $same) => [
+                'method' => $same->first()['method'],
+                'cash' => $same->first()['cash'],
+                'amount' => round((float) $same->sum(fn (array $row) => round($row['total'], 2)), 2),
+            ])
             ->values()
             ->sortByDesc('amount')
             ->values()

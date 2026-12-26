@@ -5,6 +5,7 @@ namespace Rishadblack\SyllooPosCore\Jobs;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Arr;
@@ -23,6 +24,7 @@ use Rishadblack\SyllooPosCore\Services\ErpCircuitBreaker;
 use Rishadblack\SyllooPosCore\Services\SaleChain;
 use Rishadblack\SyllooPosCore\Services\SyncErrorLog;
 use Rishadblack\SyllooPosCore\Services\SyncStatusService;
+use Rishadblack\SyllooPosCore\Support\LogText;
 use Rishadblack\SyllooPosCore\Support\TillQueues;
 use Throwable;
 
@@ -204,6 +206,8 @@ class PushErpJob implements ShouldQueue
             $this->push();
             // Old dues paid at the till go up after the sales they may pay (erp: ReceivePosDueCollection).
             $this->pushDueCollections();
+        } catch (QueryException $exception) {
+            throw LogText::withoutValues($exception, 'ERP push: the till could not save what the ERP answered');
         } finally {
             $lock->release();
         }
@@ -289,7 +293,7 @@ class PushErpJob implements ShouldQueue
             SendHeartbeat::dispatchDebounced('failure');
 
             // The sales stay pending; the heartbeat that finds the ERP back pushes them.
-            Log::info('ERP push: the ERP could not be reached; the orders stay pending: '.$th->getMessage());
+            Log::info('ERP push: the ERP could not be reached; the orders stay pending: '.LogText::reason($th));
 
             return;
         }
@@ -347,8 +351,7 @@ class PushErpJob implements ShouldQueue
 
                 Log::warning("ERP push: order {$failedOrderId} was rejected by the ERP", [
                     'order_id' => $failedOrderId,
-                    'code' => $code,
-                    'response' => $failedResponse,
+                    'code' => $code !== null ? mb_substr($code, 0, SyncErrorLog::MAX_CODE_LENGTH) : null,
                 ]);
 
                 if (in_array($code, self::RETRY_LATER_CODES, true)) {
@@ -668,7 +671,7 @@ class PushErpJob implements ShouldQueue
             try {
                 app(Notifier::class)->notify('Order not accepted', "Order {$rejectedOrder->code} was not accepted by the ERP: {$rejectedOrder->syncErrorMessage()}");
             } catch (Throwable $exception) {
-                Log::warning('ERP push: could not show the rejected order notification: '.$exception->getMessage());
+                Log::warning('ERP push: could not show the rejected order notification: '.LogText::reason($exception));
             }
         }
     }
@@ -679,11 +682,11 @@ class PushErpJob implements ShouldQueue
      */
     public function failed(Throwable $exception): void
     {
-        Log::error('ERP push: PushErpJob failed: '.$exception->getMessage(), [
+        Log::error('ERP push: PushErpJob failed: '.LogText::reason($exception), [
             'order_id' => $this->orderId,
             'force' => $this->force,
             'since' => $this->since,
-            'exception' => $exception,
+            ...LogText::where($exception),
         ]);
     }
 }

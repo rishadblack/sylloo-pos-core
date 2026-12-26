@@ -5,6 +5,7 @@ use Rishadblack\SyllooPosCore\Desks\SyncDesk;
 use Rishadblack\SyllooPosCore\Facades\Settings;
 use Rishadblack\SyllooPosCore\Jobs\PullStart;
 use Rishadblack\SyllooPosCore\Jobs\PushErpJob;
+use Rishadblack\SyllooPosCore\Services\ErpCircuitBreaker;
 use Rishadblack\SyllooPosCore\Services\SyncStatusService;
 
 /*
@@ -48,4 +49,16 @@ it('pulls and pushes on Sync now', function () {
 
     Queue::assertPushed(PullStart::class);
     Queue::assertPushed(PushErpJob::class);
+});
+
+it('dials at once on Sync now, also while the calls wait after failed connections', function () {
+    foreach (range(1, ErpCircuitBreaker::FAILURES_TO_OPEN) as $ignored) {
+        ErpCircuitBreaker::recordFailure();
+    }
+
+    expect(ErpCircuitBreaker::isOpen())->toBeTrue();
+
+    $this->desk->syncNow();
+
+    expect(ErpCircuitBreaker::isOpen())->toBeFalse();
 });

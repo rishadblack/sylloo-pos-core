@@ -181,3 +181,10 @@ it('has its sentences in English and Bangla', function () {
         expect(array_diff($en, $bn))->toBe([])->and(array_diff($bn, $en))->toBe([]);
     }
 });
+
+it('refuses a cash move that rounds to nothing', function () {
+    $this->desk->open((string) $this->cashier->id, '100');
+
+    expect(fn () => $this->desk->moveCash((string) $this->cashier->id, CashMovement::IN, '0.001', 'Change'))->toThrow(ShiftRefused::class)
+        ->and(CashMovement::query()->count())->toBe(0);
+});

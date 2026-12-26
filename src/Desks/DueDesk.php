@@ -165,7 +165,7 @@ class DueDesk
                 return __('till.due_ref_too_long');
             }
 
-            $last4 = trim((string) ($payment['card_last4'] ?? ''));
+            $last4 = trim(numberBnToEn((string) ($payment['card_last4'] ?? '')));
 
             if ($last4 !== '' && preg_match('/^\d{4}$/', $last4) !== 1) {
                 return __('till.due_card_last4');
@@ -198,7 +198,7 @@ class DueDesk
             'payment_method_id' => (string) $payment['payment_method_id'],
             'amount' => ShiftDesk::amount($payment['amount']),
             'ref' => filled($payment['ref'] ?? null) ? trim((string) $payment['ref']) : null,
-            'card_last4' => filled($payment['card_last4'] ?? null) ? trim((string) $payment['card_last4']) : null,
+            'card_last4' => filled($payment['card_last4'] ?? null) ? trim(numberBnToEn((string) $payment['card_last4'])) : null,
         ], $payments);
 
         try {

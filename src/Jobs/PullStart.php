@@ -22,6 +22,8 @@ use Rishadblack\SyllooPosCore\Services\CashierSession;
 use Rishadblack\SyllooPosCore\Services\ErpApiService;
 use Rishadblack\SyllooPosCore\Services\ErpCircuitBreaker;
 use Rishadblack\SyllooPosCore\Services\SyncErrorLog;
+use Rishadblack\SyllooPosCore\Support\LogText;
+use Rishadblack\SyllooPosCore\Support\PullUpdates;
 use Rishadblack\SyllooPosCore\Support\RestaurantMode;
 use Rishadblack\SyllooPosCore\Support\TillQueues;
 use Throwable;
@@ -225,7 +227,7 @@ class PullStart implements ShouldBeUnique, ShouldQueue
         } else {
             Log::error('ERP pull: get-update failed', [
                 'status' => $response->status(),
-                'body' => $response->body(),
+                'code' => SyncErrorLog::responseCode($response),
                 'models' => $this->models,
                 'date' => $this->date,
             ]);
@@ -328,6 +330,7 @@ class PullStart implements ShouldBeUnique, ShouldQueue
             ->name($this->batchName())
             ->allowFailures()
             ->then(static fn () => PullStart::markUserSynced($userId))
+            ->finally(static fn () => PullUpdates::finished())
             ->dispatch();
     }
 
@@ -368,10 +371,10 @@ class PullStart implements ShouldBeUnique, ShouldQueue
      */
     public function failed(Throwable $exception): void
     {
-        Log::error('ERP pull: PullStart job failed: '.$exception->getMessage(), [
+        Log::error('ERP pull: PullStart job failed: '.LogText::reason($exception), [
             'models' => $this->models,
             'date' => $this->date,
-            'exception' => $exception,
+            ...LogText::where($exception),
         ]);
     }
 }

@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Rishadblack\SyllooPosCore\Desks\OrdersDesk;
 use Rishadblack\SyllooPosCore\Desks\ReturnDesk;
 use Rishadblack\SyllooPosCore\Desks\ReturnRefused;
 use Rishadblack\SyllooPosCore\Desks\SaleDesk;
@@ -263,4 +264,29 @@ it('prints the refund receipt and opens the drawer for cash paid out, as the sho
 it('gives the reasons with the words the cashier sees', function () {
     expect(array_keys(ReturnDesk::reasons()))->toBe(SaleReturns::REASONS)
         ->and(ReturnDesk::reasons()['Wrong item'])->toBe(__('till.return_reason_wrong_item'));
+});
+
+it('refuses a refund without a receipt the office would refuse for ever, or with a line below 0', function (mixed $quantity, mixed $refund) {
+    $line = fn (mixed $quantity, mixed $refund) => ['product_id' => $this->rice->id, 'quantity' => $quantity, 'unit_refund' => $refund];
+
+    expect(fn () => app(SaleReturns::class)->create(null, [$line('1', '100'), $line($quantity, $refund)], $this->card, 'Other', shiftId: app(ShiftDesk::class)->current($this->cashierId)->id))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(Order::query()->count())->toBe(0);
+})->with([['1', '99999999999999'], ['99999999999', '1'], ['-1', '10'], ['1', '-10'], ['1', 'abc']]);
+
+it('takes no payment that rounds to nothing', function () {
+    $sale = SaleDesk::forContact(null);
+    $sale->add((string) $this->rice->id);
+
+    expect(fn () => $sale->addPayment([], $this->card, 0.001))->toThrow(SaleRefused::class, __('till.amount_more_than_zero'));
+});
+
+it('finds orders by words without matching every customer with a mobile number', function () {
+    $customer = Contact::query()->create(['type' => 1, 'contact_group_id' => ContactGroup::query()->create(['name' => 'Retail', 'status' => 1])->id, 'desktop_pos_id' => 'till-1', 'name' => 'Karima', 'mobile' => '01755000111', 'status' => 1]);
+    returnSale([[$this->rice, 1]], $this->card, $this->cashierId, (string) $customer->id);
+    $orders = app(OrdersDesk::class);
+
+    expect($orders->today(search: 'nobody'))->toBe([])
+        ->and($orders->today(search: 'Karima'))->toHaveCount(1)
+        ->and($orders->today(search: '01755-000'))->toHaveCount(1);
 });

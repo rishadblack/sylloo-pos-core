@@ -17,6 +17,7 @@ use Rishadblack\SyllooPosCore\Models\Order;
 use Rishadblack\SyllooPosCore\Models\Shift;
 use Rishadblack\SyllooPosCore\Models\User;
 use Rishadblack\SyllooPosCore\Services\ErpApiService;
+use Rishadblack\SyllooPosCore\Support\LogText;
 use Rishadblack\SyllooPosCore\Support\TillQueues;
 use Throwable;
 
@@ -130,7 +131,7 @@ class RegisterSync implements ShouldBeUnique, ShouldQueue
             $this->pushMovements($erp);
             $this->checkHandovers($erp);
         } catch (Throwable $exception) {
-            Log::info('Register sync: the ERP could not be reached: '.$exception->getMessage());
+            Log::info('Register sync: the ERP could not be reached: '.LogText::reason($exception));
         }
     }
 

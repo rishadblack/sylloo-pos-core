@@ -12,7 +12,6 @@ use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
-use Rishadblack\SyllooPosCore\Events\PullUpdateEvent;
 use Rishadblack\SyllooPosCore\Facades\Settings;
 use Rishadblack\SyllooPosCore\Models\AddonGroup;
 use Rishadblack\SyllooPosCore\Models\Brand;
@@ -40,6 +39,8 @@ use Rishadblack\SyllooPosCore\Services\ErpApiService;
 use Rishadblack\SyllooPosCore\Services\ProductSearchIndex;
 use Rishadblack\SyllooPosCore\Services\SyncErrorLog;
 use Rishadblack\SyllooPosCore\Support\CartPriceCache;
+use Rishadblack\SyllooPosCore\Support\LogText;
+use Rishadblack\SyllooPosCore\Support\PullUpdates;
 use Rishadblack\SyllooPosCore\Support\TillQueues;
 use Throwable;
 
@@ -188,9 +189,28 @@ class PullErpJob implements ShouldQueue
     }
 
     /**
-     * Execute the job.
+     * Pull and save this page. The screens hear of it now and then ({@see PullUpdates}); a page that failed waits for
+     * its retry, and a page on its own, of a cancelled pull or of one with a failed page (whose batch never ends) is not
+     * followed by the end of the batch, so nothing is held back.
      */
     public function handle(): void
+    {
+        try {
+            $this->pull();
+        } catch (Throwable $exception) {
+            PullUpdates::flush();
+
+            throw $exception;
+        }
+
+        $batch = $this->batch();
+
+        if ($batch === null || $batch->cancelled() || $batch->hasFailures()) {
+            PullUpdates::flush();
+        }
+    }
+
+    protected function pull(): void
     {
         if ($this->batch()?->cancelled()) {
             return;
@@ -233,13 +253,13 @@ class PullErpJob implements ShouldQueue
             if (! $response->successful()) {
                 SyncErrorLog::recordResponse('pull', $response, "ERP pull of {$this->modelsLabel()} (page {$this->page}) failed: ");
 
-                throw new \Exception("ERP Sync failed: {$response->status()} - {$response->body()}");
+                throw new \Exception("ERP Sync failed: {$response->status()}");
             }
 
             $data = $response->json('data.models') ?? [];
 
         } catch (\Exception $e) {
-            Log::error('ERP pull: sync request failed: '.$e->getMessage(), [
+            Log::error('ERP pull: sync request failed: '.LogText::reason($e), [
                 'models' => $this->models,
                 'page' => $this->page,
                 'date' => $this->date,
@@ -258,11 +278,9 @@ class PullErpJob implements ShouldQueue
             try {
                 $this->saveModelData($modelName, $records);
             } catch (\Exception $e) {
-                Log::error("ERP pull: failed to save {$modelName} (page {$this->page}): ".$e->getMessage(), [
-                    'exception' => $e,
-                ]);
+                Log::error("ERP pull: failed to save {$modelName} (page {$this->page}): ".LogText::reason($e), LogText::where($e));
 
-                throw $e;
+                throw LogText::withoutValues($e, "ERP pull: failed to save {$modelName} (page {$this->page})");
             }
         }
 
@@ -351,7 +369,7 @@ class PullErpJob implements ShouldQueue
 
         Settings::set('last_synced_by_model', $lastSyncedByModel);
 
-        PullUpdateEvent::dispatch();
+        PullUpdates::changed();
     }
 
     protected function saveModelData(string $modelName, array $records): void
@@ -414,7 +432,7 @@ class PullErpJob implements ShouldQueue
                 $processedRecords[] = $record;
 
             } catch (\Exception $e) {
-                Log::warning("Skipping record for {$modelName}: ".json_encode($record).' - '.$e->getMessage());
+                Log::warning("ERP pull: a {$modelName} record was skipped", ['id' => is_scalar($record['id'] ?? null) ? mb_substr((string) $record['id'], 0, 26) : null, 'reason' => LogText::reason($e)]);
             }
         }
 
@@ -442,7 +460,7 @@ class PullErpJob implements ShouldQueue
             CacheErpImages::dispatch($modelClass, array_values(array_map(fn (array $record) => (string) $record['id'], $processedRecords)));
         }
 
-        PullUpdateEvent::dispatch();
+        PullUpdates::changed();
 
         Log::info('Upserted '.count($processedRecords)." records for {$modelClass}");
     }
@@ -498,7 +516,7 @@ class PullErpJob implements ShouldQueue
             $query->delete();
         }
 
-        PullUpdateEvent::dispatch();
+        PullUpdates::changed();
 
         Log::info('Removed '.$ids->count()." records deleted on the ERP for {$modelClass}");
     }
@@ -508,11 +526,14 @@ class PullErpJob implements ShouldQueue
      */
     public function failed(Throwable $exception): void
     {
-        Log::error('ERP pull: PullErpJob failed: '.$exception->getMessage(), [
+        Log::error('ERP pull: PullErpJob failed: '.LogText::reason($exception), [
             'models' => $this->models,
             'page' => $this->page,
             'date' => $this->date,
-            'exception' => $exception,
+            ...LogText::where($exception),
         ]);
+
+        // Also a page that ran out of time, which handle() never saw end.
+        PullUpdates::flush();
     }
 }

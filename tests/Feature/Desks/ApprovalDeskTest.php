@@ -1,7 +1,6 @@
 <?php
 
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\RateLimiter;
 use Rishadblack\SyllooPosCore\Contracts\DrawerKick;
 use Rishadblack\SyllooPosCore\Desks\ApprovalDesk;
 use Rishadblack\SyllooPosCore\Desks\ApprovalRefused;
@@ -16,12 +15,11 @@ use Rishadblack\SyllooPosCore\Services\StaffDirectory;
 
 /*
  * The Approval desk (plain values, every till): what the cashier may do alone, the managers' name tiles, a manager's
- * PIN checked with the PC's rules (five wrong tries a minute), refusals in the audit trail; and the drawer opened
+ * PIN checked with the PC's rules (a wait after five wrong tries that grows), refusals in the audit trail; and the drawer opened
  * without a sale, with the right or a manager's approval, kept as `drawer_open`.
  */
 
 beforeEach(function () {
-    RateLimiter::clear('pos-approval-pin');
     $this->cashier = User::factory()->create(['name' => 'Rahim']);
     PosStaff::query()->create(['id' => $this->cashier->id, 'name' => 'Rahim', 'permissions' => [], 'max_discount_percent' => 5, 'pin_hash' => Hash::make('1111')]);
     $this->manager = PosStaff::query()->create(['id' => 'mgr-1', 'name' => 'Karim', 'permissions' => ['drawer', 'void'], 'max_discount_percent' => 30, 'pin_hash' => Hash::make('4321')]);
@@ -77,13 +75,18 @@ it('checks a discount against the approver\'s own limit', function () {
         ->toThrow(ApprovalRefused::class, __('device.approval_not_allowed', ['name' => 'Anika']));
 });
 
-it('stops after five wrong PINs a minute, even the right one', function () {
+it('stops after five wrong PINs, even the right one', function () {
     foreach (range(1, StaffDirectory::MAX_PIN_ATTEMPTS) as $try) {
         expect(fn () => $this->desk->approve((string) $this->cashier->id, 'Drawer', ApprovalDesk::DRAWER, '0000', 'mgr-1'))->toThrow(ApprovalRefused::class);
     }
 
     expect(fn () => $this->desk->approve((string) $this->cashier->id, 'Drawer', ApprovalDesk::DRAWER, '4321', 'mgr-1'))
         ->toThrow(ApprovalRefused::class, __('device.approval_wait'));
+});
+
+it('asks for a name before any PIN is tried', function () {
+    expect(fn () => $this->desk->approve((string) $this->cashier->id, 'Drawer', ApprovalDesk::DRAWER, '4321'))
+        ->toThrow(ApprovalRefused::class, __('device.approval_choose_name'));
 });
 
 describe('opening the drawer without a sale', function () {

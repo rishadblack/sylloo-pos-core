@@ -100,13 +100,16 @@ it('copies the database now, into the folder chosen, and refuses a folder it can
     expect(fn () => $desk->chooseBackupFolder('relative/folder'))->toThrow(SettingsRefused::class, __('till.backup_folder_not_full'))
         ->and(fn () => $desk->chooseBackupFolder($this->folder.DIRECTORY_SEPARATOR.'missing'))->toThrow(SettingsRefused::class, __('till.backup_folder_not_writable'));
 
+    // The time of the copy is the shop's own time, not the file's UTC (phone check 2026-12-26).
+    config(['app.timezone' => 'Asia/Dhaka']);
+
     $desk->chooseBackupFolder($this->folder.DIRECTORY_SEPARATOR);
     $path = $desk->backupNow();
 
     expect(File::exists($path))->toBeTrue()
         ->and(dirname($path))->toBe($this->folder)
         ->and($desk->backups())->toMatchArray(['folder' => $this->folder, 'own_folder' => false, 'copies' => 1])
-        ->and($desk->backups()['last_at'])->not->toBeNull()
+        ->and($desk->backups()['last_at']?->format('P'))->toBe('+06:00')
         ->and(LocalBackup::rememberedFolders())->toBe([$this->folder]);
 
     $desk->chooseBackupFolder(null);

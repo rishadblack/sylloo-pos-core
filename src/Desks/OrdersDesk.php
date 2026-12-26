@@ -41,10 +41,13 @@ class OrdersDesk
 
         $term = trim(numberBnToEn($search));
 
+        // Only a search with digits looks at the mobile numbers: without any, `%%` matched every customer.
+        $digits = preg_replace('/\D/', '', $term);
+
         if ($term !== '') {
             $query->where(fn (Builder $query) => $query->where('orders.code', 'like', '%'.$term.'%')
                 ->orWhereHas('contact', fn (Builder $contact) => $contact->where('contacts.name', 'like', '%'.$term.'%')
-                    ->orWhere('contacts.mobile', 'like', '%'.preg_replace('/\D/', '', $term).'%')));
+                    ->when($digits !== '', fn (Builder $contact) => $contact->orWhereRaw(CustomerDesk::PLAIN_MOBILE.' like ?', ['%'.$digits.'%']))));
         }
 
         return $query->orderByDesc('orders.order_date')->orderByDesc('orders.created_at')->limit(self::MAX)->get()

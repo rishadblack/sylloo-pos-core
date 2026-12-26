@@ -172,7 +172,7 @@ class ShiftDesk
             throw new ShiftRefused(__('shift.amount_required'));
         }
 
-        if ($value <= 0) {
+        if (round($value, 2) <= 0) {
             throw new ShiftRefused(__('shift.amount_more_than_zero'));
         }
 

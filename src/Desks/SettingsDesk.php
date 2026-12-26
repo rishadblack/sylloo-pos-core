@@ -220,7 +220,7 @@ class SettingsDesk
         return [
             'folder' => $this->backup->folder(),
             'own_folder' => $this->backup->folder() === LocalBackup::defaultFolder(),
-            'last_at' => $latest !== null ? Carbon::createFromTimestamp(File::lastModified($latest)) : null,
+            'last_at' => $latest !== null ? Carbon::createFromTimestamp(File::lastModified($latest), config('app.timezone')) : null,
             'copies' => $copies->count(),
         ];
     }

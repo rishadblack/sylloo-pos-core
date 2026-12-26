@@ -110,6 +110,7 @@ class StockAvailability
     /**
      * What completed sales not yet received by the office take of each item, in the item's own unit, and what open table
      * bills already sent to the kitchen. A return not yet received puts its units back, so it counts against the sales.
+     * The database adds the lines up: a till that was offline for days holds thousands of them.
      *
      * @param  list<string>  $productIds
      * @return array<string, float>
@@ -125,7 +126,10 @@ class StockAvailability
                 ->orWhere(fn ($bill) => $bill->where('orders.status', Order::STATUS_DRAFT)->whereNotNull('orders.dining_table_id')->where('order_items.kitchen_sent_quantity', '>', 0)))
             ->where(fn ($query) => $query->whereNull('orders.type')->orWhereIn('orders.type', [self::ORDER_TYPE_SALE, self::ORDER_TYPE_RETURN]))
             ->whereIn('order_items.product_id', $productIds)
-            ->get(['order_items.product_id', 'order_items.unit_id', 'order_items.quantity', 'order_items.kitchen_sent_quantity', 'orders.type as order_type', 'orders.status as order_status']);
+            ->groupBy('order_items.product_id', 'order_items.unit_id', 'orders.type')
+            ->select(['order_items.product_id', 'order_items.unit_id', 'orders.type as order_type'])
+            ->selectRaw('sum(abs(case when orders.status = ? then order_items.kitchen_sent_quantity else order_items.quantity end)) as units_taken', [Order::STATUS_DRAFT])
+            ->get();
 
         if ($lines->isEmpty()) {
             return [];
@@ -138,8 +142,7 @@ class StockAvailability
             $product = $products->get((string) $line->product_id);
             $ratio = $product && filled($line->unit_id) ? ($this->units->ratio($product, (string) $line->unit_id) ?? 1.0) : 1.0;
             $sign = (int) $line->order_type === self::ORDER_TYPE_RETURN ? -1 : 1;
-            $quantity = (int) $line->order_status === Order::STATUS_DRAFT ? (float) $line->kitchen_sent_quantity : (float) $line->quantity;
-            $pending[(string) $line->product_id] = ($pending[(string) $line->product_id] ?? 0.0) + $sign * abs($quantity) * $ratio;
+            $pending[(string) $line->product_id] = ($pending[(string) $line->product_id] ?? 0.0) + $sign * (float) $line->getAttribute('units_taken') * $ratio;
         }
 
         return $pending;

@@ -17,7 +17,8 @@ use Rishadblack\SyllooPosCore\Support\TillQueues;
  * §10): which are run (a known action, not seen before, not expired) and the till's part of each (pulls, pushes, the
  * lock, a release, the connection test). What the screen must do afterwards (show a notice, go to the state screen, go
  * to sign-in, restart, close) is answered as an {@see ErpCommandOutcome}, so the PC (Electron) and the phone (native)
- * each do it their own way. Moved from the PC till's `WithWindowTitle::handleUpdateEvent()` without a change of rules.
+ * each do it their own way. Once the ERP told this till that it signs its commands, only signed ones are run
+ * ({@see CommandTrust}). Moved from the PC till's `WithWindowTitle::handleUpdateEvent()` without a change of rules.
  */
 class ErpCommands
 {
@@ -71,7 +72,8 @@ class ErpCommands
     /**
      * Whether an ERP command is run: a known action, not one already run (the same `command_id` can arrive twice,
      * e.g. after a reconnect) and not older than its `ttl` (seconds after `server_time`, on the server's clock as
-     * last measured by the heartbeat). Commands without an id or ttl (an older ERP) are run as before.
+     * last measured by the heartbeat). A till the ERP told that it signs refuses every command without the right
+     * signature ({@see CommandTrust}); from an older ERP, commands without a signature, id or ttl are run as before.
      *
      * @param  array<string, mixed>  $data
      */
@@ -81,13 +83,16 @@ class ErpCommands
             return false;
         }
 
+        // First of all: a forged command must not use up the id of a real one.
+        if (! app(CommandTrust::class)->accepts($data)) {
+            return false;
+        }
+
         $ttl = $data['ttl'] ?? null;
         $serverTime = $data['server_time'] ?? null;
 
         if (is_numeric($ttl) && is_numeric($serverTime)) {
-            $clockSkew = (int) (app(SyncStatusService::class)->serverHealth()['clock_skew_seconds'] ?? 0);
-
-            if (now()->getTimestamp() - $clockSkew - (int) $serverTime > (int) $ttl) {
+            if (self::serverNow() - (int) $serverTime > (int) $ttl) {
                 logger()->info('ERP command dropped: it expired before it arrived', ['action' => $data['action'], 'command_id' => $data['command_id'] ?? null]);
 
                 return false;
@@ -103,6 +108,14 @@ class ErpCommands
         }
 
         return true;
+    }
+
+    /**
+     * The time on the server's clock: this till's, corrected by the difference the last heartbeat measured.
+     */
+    public static function serverNow(): int
+    {
+        return now()->getTimestamp() - (int) (app(SyncStatusService::class)->serverHealth()['clock_skew_seconds'] ?? 0);
     }
 
     /**
@@ -145,12 +158,17 @@ class ErpCommands
     }
 
     /**
-     * Run one command (already checked with {@see shouldRun()}) and say what the screen must do.
+     * Run one command (already checked with {@see shouldRun()}) and say what the screen must do. The signature is looked
+     * at again: this takes its data from the caller, and lock, sign-out, restart and close have no other proof.
      *
      * @param  array<string, mixed>  $data
      */
     public function run(array $data): ErpCommandOutcome
     {
+        if (! app(CommandTrust::class)->isGenuine($data)) {
+            return ErpCommandOutcome::nothing();
+        }
+
         $action = $data['action'] ?? null;
         $default = TillQueues::name(TillQueues::DEFAULT);
 
@@ -276,7 +294,7 @@ class ErpCommands
 
     /**
      * An explicit state: a repeated command never flips the terminal back. Locking is the safe side and is applied at
-     * once; unlocking only when the ERP confirms the terminal is active (audit A11).
+     * once (signed, once the ERP signs); unlocking only when the ERP confirms the terminal is active (audit A11).
      */
     protected function lock(bool $locked): ErpCommandOutcome
     {

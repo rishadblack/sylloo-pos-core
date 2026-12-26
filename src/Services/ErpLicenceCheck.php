@@ -8,6 +8,7 @@ use Rishadblack\SyllooAppBase\Device\DeviceStateCheck;
 use Rishadblack\SyllooPosCore\Facades\Settings;
 use Rishadblack\SyllooPosCore\Jobs\SendHeartbeat;
 use Rishadblack\SyllooPosCore\Support\DeviceState;
+use Rishadblack\SyllooPosCore\Support\LogText;
 use Throwable;
 
 /**
@@ -47,7 +48,7 @@ class ErpLicenceCheck
         try {
             $response = (new ErpApiService)->health((new SendHeartbeat('interval'))->payload());
         } catch (Throwable $exception) {
-            Log::info('Terminal check: the ERP could not be reached: '.$exception->getMessage());
+            Log::info('Terminal check: the ERP could not be reached: '.LogText::reason($exception));
 
             return null;
         }

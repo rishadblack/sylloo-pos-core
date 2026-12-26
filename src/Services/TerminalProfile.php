@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Log;
 use Rishadblack\SyllooPosCore\Jobs\PullErpJob;
 use Rishadblack\SyllooPosCore\Jobs\PullStart;
 use Rishadblack\SyllooPosCore\Models\Setting;
+use Rishadblack\SyllooPosCore\Support\LogText;
 use Rishadblack\SyllooPosCore\Support\RestaurantMode;
 use Throwable;
 
@@ -62,7 +63,7 @@ class TerminalProfile
         try {
             $response = ($erp ?? new ErpApiService)->terminalProfile();
         } catch (Throwable $exception) {
-            Log::info('Terminal profile: the ERP could not be reached: '.$exception->getMessage());
+            Log::info('Terminal profile: the ERP could not be reached: '.LogText::reason($exception));
 
             return $this->current() !== null;
         }

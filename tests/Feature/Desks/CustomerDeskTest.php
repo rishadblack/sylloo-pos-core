@@ -60,6 +60,14 @@ it('picks the known customer of a mobile number instead of making a second one',
         ->and(Contact::query()->find($salma->id)->name)->toBe('Salma Begum');
 });
 
+it('finds and picks a customer whose number the office keeps with a dash or a space', function () {
+    $salma = deskCustomer('Salma Begum', '01711-000 321');
+
+    expect(collect($this->customers->find('০১৭১১-০০০৩২১'))->pluck('name')->all())->toBe(['Salma Begum'])
+        ->and(collect($this->customers->find('1711000321'))->pluck('name')->all())->toBe(['Salma Begum'])
+        ->and((string) $this->customers->add('Someone else', '01711000321')->id)->toBe((string) $salma->id);
+});
+
 it('refuses a new customer without a mobile number or a name', function (?string $name, ?string $mobile, string $sentence) {
     expect(fn () => $this->customers->add($name, $mobile))->toThrow(CustomerRefused::class, __($sentence));
 })->with([
@@ -103,6 +111,22 @@ it('keeps the dues book: who owes, overdue first, with this till\'s own Baki sal
         ->and($book['overdue'])->toBe(12800.0)
         ->and(collect($this->customers->duesBook('', 'overdue')['rows'])->pluck('name')->all())->toBe(['Hotel Al-Amin', 'Salma Begum'])
         ->and(collect($this->customers->duesBook('jamal')['rows'])->pluck('name')->all())->toBe(['Jamal Uddin']);
+});
+
+it('keeps a customer in the dues book after the Baki sale is sent, until the office sends newer figures', function () {
+    $selina = deskCustomer('Selina Akter', '01711000777', ['balance' => 0, 'balance_at' => now()->subMinutes(20)->utc()->toIso8601String()]);
+
+    $desk = SaleDesk::forContact((string) $selina->id);
+    $desk->add(tillProduct('Oil', 240.0)->id);
+    $order = $desk->completeOnBaki(tillCash(), 0, now()->addDays(7)->toDateString());
+    $order->forceFill(['last_sync_at' => now()])->save();
+
+    expect($this->customers->duesBook()['total'])->toBe(240.0);
+
+    // The office read its figures after the sale reached it: the sale is in them.
+    $selina->forceFill(['balance' => 0, 'balance_at' => now()->addMinute()->utc()->toIso8601String()])->save();
+
+    expect($this->customers->duesBook()['rows'])->toBe([]);
 });
 
 it('keeps a customer added on this till in the dues book after the Baki sale is sent, until the office sends figures', function () {

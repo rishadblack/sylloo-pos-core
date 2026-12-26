@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Rishadblack\SyllooPosCore\Desks\SaleDesk;
 use Rishadblack\SyllooPosCore\Facades\Settings;
 use Rishadblack\SyllooPosCore\Jobs\PushErpJob;
 use Rishadblack\SyllooPosCore\Models\Contact;
@@ -458,6 +459,12 @@ class SaleReturns
         }
 
         $value = round(array_sum(array_map(fn (array $row) => $row['value'], $rows)), 2);
+
+        // The office would refuse it for ever, and it would wait on the till for good.
+        if ($problem = SaleDesk::sizeProblem(array_column($rows, 'quantity'), $value)) {
+            throw new InvalidArgumentException($problem);
+        }
+
         $cashMethod = $refundMethod->isCash() ? $refundMethod : $this->cashMethod();
 
         if ($sale) {
@@ -642,7 +649,12 @@ class SaleReturns
             $quantity = round((float) ($line['quantity'] ?? 0), 6);
             $unitRefund = round((float) ($line['unit_refund'] ?? 0), 6);
 
-            if (! $product || $quantity <= 0 || $unitRefund < 0) {
+            // Refused, not left out: the manager approved the total of all lines.
+            if ($product && (! is_numeric($line['quantity'] ?? 0) || ! is_numeric($line['unit_refund'] ?? 0) || $quantity < 0 || $unitRefund < 0)) {
+                throw new InvalidArgumentException(__('till.return_line_invalid', ['name' => $product->name]));
+            }
+
+            if (! $product || $quantity <= 0) {
                 continue;
             }
 

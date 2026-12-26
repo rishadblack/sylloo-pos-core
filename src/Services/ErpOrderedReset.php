@@ -14,6 +14,7 @@ use Rishadblack\SyllooPosCore\Models\Setting;
 use Rishadblack\SyllooPosCore\Models\Shift;
 use Rishadblack\SyllooPosCore\Support\AppVersion;
 use Rishadblack\SyllooPosCore\Support\DeviceState;
+use Rishadblack\SyllooPosCore\Support\LogText;
 use Rishadblack\SyllooPosCore\Support\TillQueues;
 use Throwable;
 
@@ -246,7 +247,7 @@ class ErpOrderedReset
                 ...self::syncCounts(),
             ]);
         } catch (Throwable $exception) {
-            Log::info('ERP reset: the ERP could not be reached: '.$exception->getMessage());
+            Log::info('ERP reset: the ERP could not be reached: '.LogText::reason($exception));
 
             return null;
         }

@@ -3,8 +3,11 @@
 namespace Rishadblack\SyllooPosCore;
 
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Foundation\Events\LocaleUpdated;
 use Illuminate\Http\Client\Factory as HttpFactory;
+use Illuminate\Queue\Events\JobProcessing;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Translation\FileLoader;
@@ -14,6 +17,7 @@ use Rishadblack\SyllooAppBase\Contracts\DeviceStore;
 use Rishadblack\SyllooAppBase\Contracts\MemberDirectory;
 use Rishadblack\SyllooAppBase\Contracts\ReleaseSteps;
 use Rishadblack\SyllooAppBase\Device\DeviceState as BaseDeviceState;
+use Rishadblack\SyllooAppBase\Events\PersonSignedIn;
 use Rishadblack\SyllooAppBase\Images\ImageCache as BaseImageCache;
 use Rishadblack\SyllooAppBase\Pin\PinSignIn as BasePinSignIn;
 use Rishadblack\SyllooAppBase\Release\DeviceRelease as BaseDeviceRelease;
@@ -37,6 +41,7 @@ use Rishadblack\SyllooPosCore\Models\Product;
 use Rishadblack\SyllooPosCore\Models\ProductPricing;
 use Rishadblack\SyllooPosCore\Models\Unit;
 use Rishadblack\SyllooPosCore\Models\Vat;
+use Rishadblack\SyllooPosCore\Services\ApprovalLockout;
 use Rishadblack\SyllooPosCore\Services\AppUpdateService;
 use Rishadblack\SyllooPosCore\Services\CashierDirectory;
 use Rishadblack\SyllooPosCore\Services\DeviceRelease;
@@ -45,6 +50,7 @@ use Rishadblack\SyllooPosCore\Services\PinSignIn;
 use Rishadblack\SyllooPosCore\Services\RemoteConfig;
 use Rishadblack\SyllooPosCore\Services\TerminalReleaseSteps;
 use Rishadblack\SyllooPosCore\Support\CartPriceCache;
+use Rishadblack\SyllooPosCore\Support\SettingValues;
 use Rishadblack\SyllooPosCore\Support\TerminalDeviceState;
 use Rishadblack\SyllooPosCore\Support\TillNumbers;
 use Rishadblack\SyllooPosCore\Support\TillTranslator;
@@ -73,6 +79,8 @@ class SyllooPosCoreServiceProvider extends ServiceProvider
         $this->app->bindIf(ReceiptBarcode::class, Code128ReceiptBarcode::class, true);
         $this->app->bindIf(DrawerKick::class, WindowsRawDrawerKick::class, true);
         $this->app->bindIf(PrinterDiagnosis::class, WindowsPrinterDiagnosis::class, true);
+
+        $this->app->scoped(SettingValues::class);
 
         $this->answerTheSharedBase();
 
@@ -110,11 +118,18 @@ class SyllooPosCoreServiceProvider extends ServiceProvider
         TillNumbers::follow($this->app->getLocale());
         Event::listen(LocaleUpdated::class, fn (LocaleUpdated $updated) => TillNumbers::follow($updated->locale));
 
+        // A manager who signs in here themself may approve again after wrong PINs on their name.
+        Event::listen(PersonSignedIn::class, fn (PersonSignedIn $signedIn) => $this->app->make(ApprovalLockout::class)->signedIn($signedIn->member->memberKey()));
+
         // Whatever prices the cart changed here: the cart's kept prices are read again (audit M2).
         foreach ([Product::class, ProductPricing::class, Vat::class, Unit::class] as $pricing) {
             $pricing::saved(fn () => CartPriceCache::forget());
             $pricing::deleted(fn () => CartPriceCache::forget());
         }
+
+        // The till settings kept for this request or job: read again after any write and at the start of a job.
+        Event::listen(QueryExecuted::class, fn (QueryExecuted $query) => $this->app->make(SettingValues::class)->forgetAfter($query));
+        Event::listen([TransactionRolledBack::class, JobProcessing::class], fn () => $this->app->make(SettingValues::class)->forget());
 
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'sylloo-pos-core');
 

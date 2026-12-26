@@ -13,6 +13,7 @@ use Rishadblack\SyllooPosCore\Models\Order;
 use Rishadblack\SyllooPosCore\Models\Product;
 use Rishadblack\SyllooPosCore\Models\SyncError;
 use Rishadblack\SyllooPosCore\Models\User;
+use Rishadblack\SyllooPosCore\Services\ErpCircuitBreaker;
 use Rishadblack\SyllooPosCore\Services\LocalBackup;
 use Rishadblack\SyllooPosCore\Services\SyncStatusService;
 use Rishadblack\SyllooPosCore\Support\TillQueues;
@@ -114,10 +115,12 @@ class SyncDesk
     }
 
     /**
-     * The cashier's "Sync now": download what changed, send what waits, and the staff list.
+     * The cashier's "Sync now": download what changed, send what waits, and the staff list. It dials at once, also
+     * while the background calls wait after failed connections (the internet may just be back).
      */
     public function syncNow(): void
     {
+        ErpCircuitBreaker::tryNow();
         QueueWorker::up(TillQueues::name(TillQueues::DEFAULT));
         PullStart::dispatch();
         PushErpJob::dispatch();

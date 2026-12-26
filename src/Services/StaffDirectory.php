@@ -2,28 +2,32 @@
 
 namespace Rishadblack\SyllooPosCore\Services;
 
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\RateLimiter;
 use Rishadblack\SyllooPosCore\Models\PosStaff;
 use Rishadblack\SyllooPosCore\Models\Setting;
 use Rishadblack\SyllooPosCore\Models\User;
+use Rishadblack\SyllooPosCore\Support\LogText;
 use Throwable;
 
 /**
  * Who may work on this terminal and what they may approve (audit Phase 3, manager override), from the ERP (erp:
  * PosStaff): a cashier does what their permissions allow, anything more needs the PIN of someone who may. The list is
  * taken at sign-in, on Sync now and when the heartbeat shows another version; the PIN is checked against its hash
- * here, offline too, with a few tries a minute.
+ * here, offline too, with a few tries before it waits (ApprovalLockout).
  */
 class StaffDirectory
 {
     public const VERSION_SETTING = 'staff_version';
 
-    /** Wrong PINs allowed per minute on this terminal. */
-    public const MAX_PIN_ATTEMPTS = 5;
+    /** Wrong PINs for one staff member before their approvals wait. */
+    public const MAX_PIN_ATTEMPTS = ApprovalLockout::MAX_WRONG;
+
+    public function __construct(protected ApprovalLockout $lockout = new ApprovalLockout) {}
 
     /**
      * Take the list from the ERP. Returns whether it was taken.
@@ -39,7 +43,7 @@ class StaffDirectory
         try {
             $response = (new ErpApiService($cashier))->staff();
         } catch (Throwable $exception) {
-            Log::info('Staff list: the ERP could not be reached: '.$exception->getMessage());
+            Log::info('Staff list: the ERP could not be reached: '.LogText::reason($exception));
 
             return false;
         }
@@ -95,6 +99,15 @@ class StaffDirectory
     }
 
     /**
+     * The discount a cashier may give alone, in percent, as cashierMay() checks it: the office's staff list first (it is
+     * newer than the sign-in), then what came with the sign-in. Null without a limit.
+     */
+    public function discountLimit(?User $cashier): ?int
+    {
+        return $cashier === null ? null : (PosStaff::query()->find($cashier->id)?->max_discount_percent ?? $cashier->max_discount_percent);
+    }
+
+    /**
      * People who may approve something: a PIN on this terminal and the permission (or any approval right when null).
      *
      * @return Collection<int, PosStaff>
@@ -107,47 +120,57 @@ class StaffDirectory
     }
 
     /**
-     * The staff member who approves (chosen by name, then their PIN; members choose their own PIN, so two may share
-     * one) and who may do it, or null. Without a chosen name the PIN alone is taken only when exactly one person has
-     * it. Every failed try counts against the PIN limit, which only an approval that goes through clears.
+     * The staff member who approves, chosen by name, with their own PIN (members choose their PIN, so two may share
+     * one), when they may do it. Without a name no PIN is tried on anybody. Every failed try counts for that person
+     * and for the till, and too many make approvals wait ({@see ApprovalLockout}); only an approval that goes through
+     * clears that.
      *
      * @return array{staff: ?PosStaff, problem: ?string}
      */
     public function approverForPin(string $pin, ?string $permission, ?float $discountPercent = null, ?string $staffId = null): array
     {
-        $key = 'pos-approval-pin';
-
-        if (RateLimiter::tooManyAttempts($key, self::MAX_PIN_ATTEMPTS)) {
-            return ['staff' => null, 'problem' => __('device.approval_wait')];
-        }
-
-        $owners = filled($staffId)
-            ? PosStaff::query()->whereKey($staffId)->whereNotNull('pin_hash')->get()->filter(fn (PosStaff $staff) => $staff->pinMatches($pin))
-            : PosStaff::query()->whereNotNull('pin_hash')->get()->filter(fn (PosStaff $staff) => $staff->pinMatches($pin));
-
-        if ($owners->count() > 1) {
+        if ($staffId === null || trim($staffId) === '') {
             return ['staff' => null, 'problem' => __('device.approval_choose_name')];
         }
 
-        $owner = $owners->first();
+        try {
+            // One try at a time: tries sent together are counted one after the other.
+            return Cache::lock('pos.approval_pin', 10)->block(5, fn () => $this->tryPin($staffId, $pin, $permission, $discountPercent));
+        } catch (LockTimeoutException) {
+            return ['staff' => null, 'problem' => __('device.approval_wait')];
+        }
+    }
 
-        if (! $owner) {
-            RateLimiter::hit($key, 60);
+    /**
+     * @return array{staff: ?PosStaff, problem: ?string}
+     */
+    protected function tryPin(string $staffId, string $pin, ?string $permission, ?float $discountPercent): array
+    {
+        $minutes = $this->lockout->minutesLeft($staffId);
+
+        if ($minutes > 0) {
+            return ['staff' => null, 'problem' => $minutes === 1 ? __('device.approval_wait') : __('device.approval_wait_minutes', ['minutes' => $minutes])];
+        }
+
+        $staff = PosStaff::query()->find($staffId);
+
+        if (! $staff?->hasPin() || ! $staff->pinMatches($pin)) {
+            $this->lockout->failed($staff !== null ? $staffId : null);
 
             return ['staff' => null, 'problem' => __('device.approval_unknown_pin')];
         }
 
         // A PIN that may not approve this (a cashier's own) is a failed try too and never resets the count (audit P1):
         // only an approval that goes through does.
-        if (! $this->allows($owner, $permission, $discountPercent)) {
-            RateLimiter::hit($key, 60);
+        if (! $this->allows($staff, $permission, $discountPercent)) {
+            $this->lockout->failed($staffId);
 
-            return ['staff' => null, 'problem' => __('device.approval_not_allowed', ['name' => $owner->name])];
+            return ['staff' => null, 'problem' => __('device.approval_not_allowed', ['name' => $staff->name])];
         }
 
-        RateLimiter::clear($key);
+        $this->lockout->clear($staffId);
 
-        return ['staff' => $owner, 'problem' => null];
+        return ['staff' => $staff, 'problem' => null];
     }
 
     protected function allows(?PosStaff $staff, ?string $permission, ?float $discountPercent, ?int $fallbackDiscount = null): bool

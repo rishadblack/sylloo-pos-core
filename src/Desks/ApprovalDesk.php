@@ -11,9 +11,10 @@ use Rishadblack\SyllooPosCore\Services\StaffDirectory;
  * Manager approval as plain values (android-pos-plan.md §5.1, §6.4): the rules of the PC till's `WithManagerApproval`.
  * A cashier does alone what their rights allow (or a discount up to their own limit); anything more needs a manager,
  * chosen by name, then their PIN, checked here on the till against the staff list ({@see StaffDirectory}), offline
- * too, with five wrong PINs a minute. A refused PIN is kept in the audit trail (`approval_refused`); the approved work
- * itself names its approver in its own audit entry, as on the PC. A face sends the cashier's user id and what the
- * manager typed, and gets the approver's id or the {@see ApprovalRefused} sentence. It names no screen and no platform.
+ * too, with a wait after five wrong PINs that grows (ApprovalLockout). A refused PIN is kept in the audit trail
+ * (`approval_refused`); the approved work itself names its approver in its own audit entry, as on the PC. A face sends
+ * the cashier's user id and what the manager typed, and gets the approver's id or the {@see ApprovalRefused} sentence.
+ * It names no screen and no platform.
  */
 class ApprovalDesk
 {

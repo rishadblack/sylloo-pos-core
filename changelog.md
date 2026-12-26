@@ -2,7 +2,38 @@
 
 All notable changes to `rishadblack/sylloo-pos-core` are documented in this file.
 
-## 1.6.0 - Unreleased
+## 1.6.0 - 2026-12-26
+
+- Text `device.opened_in_app` (en, bn): the PC till's sign-in page opened in Sylloo App.
+
+- **A sale whose upload was cut goes up by itself** (`SendHeartbeat`): when the app closed in the middle of an upload, the
+  sale waited for the next sale or Sync now; the heartbeat now sends it once the upload is ten minutes old.
+
+- **A customer is found by their mobile number however the office keeps it** (`CustomerDesk::find()`, `add()`,
+  `OrdersDesk::today()`): with a dash or a space, the till did not find them and made a second customer.
+
+- **Bangla in Bangla**: stock quantities (`SaleDesk::stockNote()`) in Bangla digits, and a card's last four digits may be
+  typed in Bangla. The time of the last copy (`SettingsDesk::backups()`) is the shop's time, not UTC.
+
+- **A refund without a receipt has a maximum** (`SaleReturns::create()`): the office refused a larger one for ever; a line
+  below 0 is refused instead of left out of the refund the manager approved.
+
+- **Small till fixes**: a payment or cash move that rounds to 0.00 is refused; an order search by words no longer lists
+  every customer with a mobile number (`OrdersDesk::today()`); the discount message names the limit that is really
+  checked (`StaffDirectory::discountLimit()`).
+
+- **"Sync now" dials at once** (`SyncDesk::syncNow()`): it did nothing for up to 10 minutes after failed connections,
+  because it obeyed the wait of the background calls, even with the internet back.
+
+- **The dues book keeps a customer whose sale was just sent** (`CustomerDesk::duesBook()`): once the Baki sale reached the
+  office, the customer left the list (and the total) until the next pull brought newer figures.
+
+- **Amounts have a maximum** (`SaleDesk::MAX_AMOUNT`, 9,999,999,999 as on the PC till): a payment, an extra charge or a
+  changed price above it is refused; the cash box took any number, such as a scanned barcode, and gave it back as change.
+
+- **A sale the office can never take is refused at the till** (`SaleDesk::sizeProblem()`, for both tills): a quantity above
+  9,999,999, a total above 9,999,999,999 or more than 500 lines was saved and then refused by the ERP on every upload.
+  The sale's note is kept to the 2,000 characters the ERP takes.
 
 - **Text darkness** (owner 2026-12-25, `../sylloo-erp-docs/pos/receipt-design.md`): the ERP's receipt option
   `text_darkness` (normal / dark / extra_dark, default normal: prints as before) makes the text bold, or bold and
@@ -11,6 +42,29 @@ All notable changes to `rishadblack/sylloo-pos-core` are documented in this file
 
 - **Image downloads** go on after the till was closed or restarted in the middle of one (`CacheErpImages`: 5 tries, one
   exception); before, the job was reported as "attempted too many times".
+
+- **Manager approval** (`../sylloo-erp-docs/pos/speed-security-updates-plan.md` 3.2): `StaffDirectory::approverForPin()`
+  needs the chosen staff member; without one it answers `approval_choose_name` and tries the PIN on nobody. Wrong PINs
+  count per staff member (5) and per till (10) in the new `ApprovalLockout`, kept in the cache over a restart; the wait
+  grows (1, 5, 15, then 60 minutes for a person; 1, then 5 for the till, so nobody can keep the managers out). An
+  approval that goes through clears both; a person's own sign-in clears theirs. The `pos-approval-pin` rate limiter
+  is gone. New text `approval_wait_minutes`, new words for `approval_choose_name` (en, bn).
+- **Faster settings** (1.3): `Setting::valueOf()` and `valuesOf()` read all settings once per request or job
+  (`Support\SettingValues`), and again after any write, at the start of a queue job and when another process wrote.
+- **Indexes** (2.6): `products` (tiles, brand), `transactions.order_id` and `audit_logs` (user and time). The migration
+  only adds.
+- **Stock left** (`StockAvailability`): the database adds up the sales that wait for the office, one row per item and unit;
+  before, every waiting line was read several times per saved sale (257 -> 150 ms with 1,000 lines waiting).
+- **Shift figures**: `ShiftRegister::summary()` reads the same totals in 6 queries at most (14 before).
+- **Pulls**: `PullUpdateEvent` goes out at most every 3 seconds while pages come in, and always when the pull ends, fails
+  or is cancelled (`Support\PullUpdates`).
+- **Logs** (3.4): the sync logs status, code, model and record id in short (`Support\LogText`), never an ERP answer, a
+  whole record, a customer or the values of a failed query; the same for what a failed pull or push leaves in
+  `failed_jobs`. The support file's logs and sync errors go through `TillDiagnosis::scrub()` too.
+- **Signed ERP commands** (3.7): the ERP hands the till a command secret in the heartbeat reply (`data.command_signing`);
+  from then on `ErpCommands` runs only commands signed with it, for this terminal, in time and not seen before
+  (`Services\CommandTrust`, `Support\CommandSignature`). An ERP that hands out none works as before. The secret is kept
+  encrypted in the till's settings and goes with a reset, a release or a new activation.
 
 ## 1.5.0 - 2026-12-25
 

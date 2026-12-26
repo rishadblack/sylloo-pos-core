@@ -11,7 +11,7 @@ use Throwable;
 
 /**
  * The one file support asks for when something goes wrong (audit OP-6), for every till: the latest logs, the sync
- * errors, the till's settings (secrets left out), the app and PHP versions, the printers and the sync counts. The PC
+ * errors (both through {@see TillDiagnosis::scrub()}), the till's settings (secrets left out), the app and PHP versions, the printers and the sync counts. The PC
  * till's own `App\Services\SupportBundle` packs the same into a zip; this one writes one JSON file, so a till without
  * PHP's `zip` (the phone) can make it too. The device's own facts (its id, name, plan; never its keys or tokens) are
  * the caller's. Saved in the backup folder ({@see LocalBackup}), so a fresh start removes it with the other files there.
@@ -56,7 +56,8 @@ class SupportBundle
                 'till' => rescue(fn () => Setting::query()->pluck('value', 'parameter')->except(self::SECRET_SETTINGS)->all(), [], false),
                 'device' => array_diff_key($device, array_flip(self::SECRET_SETTINGS)),
             ],
-            'sync_errors' => rescue(fn () => SyncError::query()->latest('occurred_at')->limit(200)->get()->toArray(), [], false),
+            'sync_errors' => rescue(fn () => SyncError::query()->latest('occurred_at')->limit(200)->get()
+                ->map(fn (SyncError $error) => [...$error->toArray(), 'message' => TillDiagnosis::scrub((string) $error->getAttribute('message'))])->all(), [], false),
             'logs' => $this->logs(),
         ]));
 
@@ -85,7 +86,7 @@ class SupportBundle
                 $size = File::size($log);
                 $handle = fopen($log, 'rb');
                 fseek($handle, max(0, $size - self::LOG_BYTES));
-                $logs[basename($log)] = (string) stream_get_contents($handle);
+                $logs[basename($log)] = TillDiagnosis::scrubLog((string) stream_get_contents($handle));
                 fclose($handle);
             } catch (Throwable) {
                 $logs[basename($log)] = '';

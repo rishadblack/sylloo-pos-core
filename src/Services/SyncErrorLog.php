@@ -7,6 +7,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Rishadblack\SyllooPosCore\Jobs\SendHeartbeat;
 use Rishadblack\SyllooPosCore\Models\SyncError;
+use Rishadblack\SyllooPosCore\Support\LogText;
 use Throwable;
 
 /**
@@ -68,7 +69,7 @@ class SyncErrorLog
 
             return $syncError;
         } catch (Throwable $exception) {
-            Log::warning('Sync error log: could not record a sync error: '.$exception->getMessage());
+            Log::warning('Sync error log: could not record a sync error: '.LogText::reason($exception));
 
             return null;
         }

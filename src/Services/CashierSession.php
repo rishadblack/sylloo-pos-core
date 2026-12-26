@@ -8,6 +8,7 @@ use Rishadblack\SyllooPosCore\Events\SessionExpired;
 use Rishadblack\SyllooPosCore\Models\SyncError;
 use Rishadblack\SyllooPosCore\Models\User;
 use Rishadblack\SyllooPosCore\Support\DeviceState;
+use Rishadblack\SyllooPosCore\Support\LogText;
 use Throwable;
 
 /**
@@ -60,7 +61,7 @@ class CashierSession
         try {
             SessionExpired::dispatch((string) $user->id);
         } catch (Throwable $exception) {
-            Log::warning('Cashier session: could not tell the windows the session ended: '.$exception->getMessage());
+            Log::warning('Cashier session: could not tell the windows the session ended: '.LogText::reason($exception));
         }
     }
 

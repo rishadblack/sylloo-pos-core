@@ -111,6 +111,14 @@ class TillDiagnosis
     }
 
     /**
+     * {@see self::scrub()} for a whole log file, line by line: one odd line can not empty the rest.
+     */
+    public static function scrubLog(string $log): string
+    {
+        return implode("\n", array_map(self::scrub(...), explode("\n", $log)));
+    }
+
+    /**
      * Whether the chosen printers are there.
      *
      * @return array{key: string, ok: bool, detail?: string}

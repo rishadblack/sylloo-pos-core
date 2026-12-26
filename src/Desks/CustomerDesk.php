@@ -3,6 +3,7 @@
 namespace Rishadblack\SyllooPosCore\Desks;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Rishadblack\SyllooPosCore\Contracts\TillSettings;
 use Rishadblack\SyllooPosCore\Models\Contact;
@@ -32,6 +33,9 @@ class CustomerDesk
     /** Customers the dues book looks at, at most (a shop's baki customers are a few dozen). */
     public const DUES_BOOK_MAX = 500;
 
+    /** A customer's mobile number without the spaces, dashes, dots and brackets the office may keep ({@see self::mobile()}). */
+    public const PLAIN_MOBILE = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(contacts.mobile, ' ', ''), '-', ''), '.', ''), '(', ''), ')', '')";
+
     public function __construct(protected CustomerCredit $credit) {}
 
     /**
@@ -52,7 +56,7 @@ class CustomerDesk
         $query = $this->customers();
 
         if ($digits !== '' && preg_match('/^[\d\s+\-()]+$/', $term) === 1) {
-            $query->where('contacts.mobile', 'like', '%'.$digits.'%');
+            $query->whereRaw(self::PLAIN_MOBILE.' like ?', ['%'.$digits.'%']);
         } else {
             foreach (preg_split('/\s+/u', $term) ?: [] as $word) {
                 $query->where('contacts.name', 'like', '%'.$word.'%');
@@ -115,7 +119,8 @@ class CustomerDesk
             throw new CustomerRefused(__('till.customer_mobile_invalid'));
         }
 
-        $known = Contact::query()->customer()->where('contacts.mobile', $mobile)->first();
+        // The office may keep the number with a dash or a space; an active customer comes before a switched off one.
+        $known = Contact::query()->customer()->whereRaw(self::PLAIN_MOBILE.' = ?', [$mobile])->orderByDesc('contacts.status')->first();
 
         if ($known) {
             return $known;
@@ -148,12 +153,18 @@ class CustomerDesk
      */
     public function duesBook(string $search = '', string $filter = 'all'): array
     {
+        // Customers with a sale the office's figures do not have yet: not sent, sent after the office read them, or of a
+        // customer it never sent figures for (the same sales {@see CustomerCredit::owed()} adds).
         $localIds = Order::query()->notDraft()->where('orders.from_office', false)
+            ->join('contacts', 'contacts.id', '=', 'orders.contact_id')
             ->whereIn('orders.type', [1, DueCollections::TYPE])
-            // Not sent yet, or sent for a customer the office never sent figures for ({@see CustomerCredit::neverChecked()}).
-            ->where(fn (Builder $query) => $query->whereNull('orders.last_sync_at')
-                ->orWhereIn('orders.contact_id', Contact::query()->whereNull('contacts.balance')->whereNull('contacts.balance_at')->select('contacts.id')))
-            ->where('orders.due_amount', '>', 0)->distinct()->pluck('orders.contact_id')->filter()->all();
+            ->where('orders.due_amount', '>', 0)
+            ->groupBy('orders.contact_id', 'contacts.balance_at')
+            ->selectRaw('orders.contact_id, contacts.balance_at, MAX(orders.last_sync_at) AS sent_at, SUM(CASE WHEN orders.last_sync_at IS NULL THEN 1 ELSE 0 END) AS unsent')
+            ->toBase()->get()
+            ->filter(fn (object $row) => (int) $row->unsent > 0 || $row->balance_at === null
+                || Carbon::parse($row->sent_at, config('app.timezone'))->gt(Carbon::parse($row->balance_at)))
+            ->pluck('contact_id')->all();
 
         $rows = $this->customers()
             ->where(fn (Builder $query) => $query->where('contacts.balance', '>', 0)->orWhere('contacts.overdue', '>', 0)->orWhereIn('contacts.id', $localIds))

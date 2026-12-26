@@ -6,6 +6,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Rishadblack\SyllooPosCore\Models\AuditLog;
+use Rishadblack\SyllooPosCore\Support\LogText;
 use Throwable;
 
 /**
@@ -36,7 +37,7 @@ class AuditTrail
             ]);
         } catch (Throwable $exception) {
             // A record that can not be written never stops the cashier.
-            Log::warning("Audit trail: could not record {$action}: ".$exception->getMessage());
+            Log::warning("Audit trail: could not record {$action}: ".LogText::reason($exception));
         }
     }
 

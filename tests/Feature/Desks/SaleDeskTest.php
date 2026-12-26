@@ -191,7 +191,7 @@ it('keeps a payment\'s reference, and a card\'s last four digits only for a card
         return $desk->complete($method, 50.0, null, $ref, $last4)->transaction()->sole();
     };
 
-    $byCard = $paid($card, '  SLIP-0042  ', '4242');
+    $byCard = $paid($card, '  SLIP-0042  ', '৪২৪২');
     $byBank = $paid($bank, 'TRX778899', '4242');
     $odd = $paid($card, '   ', '42a4');
     $long = $paid($bank, str_repeat('x', 150), null);
@@ -237,4 +237,34 @@ it('says the desk sentences in Bangla too', function () {
     app()->setLocale('bn');
 
     expect(SaleDesk::forWalkIn()->add('missing'))->toBe('এই পণ্যটি বিক্রির জন্য নেই।');
+});
+
+it('refuses a quantity, a total or a number of lines the office never takes', function () {
+    $product = tillProduct('Rice 5kg', 100.0);
+    $desk = SaleDesk::forWalkIn();
+    $desk->add($product->id);
+    $rowId = $desk->lines()[0]['row_id'];
+
+    expect($desk->typeQuantity($rowId, '10000000'))->toBe(__('till.quantity_too_large', ['max' => number_format(SaleDesk::MAX_QUANTITY)]))
+        ->and($desk->lines()[0]['quantity'])->toEqual(1)
+        ->and($desk->typeQuantity($rowId, '9999999'))->toBeNull()
+        ->and($desk->typeQuantity($rowId, '২'))->toBeNull()
+        ->and($desk->lines()[0]['quantity'])->toEqual(2);
+
+    $dear = tillProduct('Gold bar', 9999999999.0);
+    $big = SaleDesk::forWalkIn();
+    $big->add($dear->id);
+    $big->add($dear->id);
+
+    expect(fn () => $big->complete(PaymentMethod::query()->firstOrFail(), 100.0))->toThrow(SaleRefused::class, __('till.total_too_large'))
+        ->and(Order::query()->count())->toBe(0)
+        ->and(SaleDesk::sizeProblem(array_fill(0, 501, 1)))->toBe(__('till.too_many_lines', ['max' => 500]))
+        ->and(SaleDesk::sizeProblem([1, 9999999], 9999999999.0))->toBeNull();
+});
+
+it('keeps a note no longer than the office takes', function () {
+    $desk = SaleDesk::forWalkIn();
+    $desk->setNote(str_repeat('ক', 2500));
+
+    expect(mb_strlen($desk->order()['note']))->toBe(2000);
 });

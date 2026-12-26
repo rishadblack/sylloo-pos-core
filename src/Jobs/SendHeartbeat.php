@@ -14,6 +14,7 @@ use Rishadblack\SyllooPosCore\Models\Order;
 use Rishadblack\SyllooPosCore\Models\SyncError;
 use Rishadblack\SyllooPosCore\Models\User;
 use Rishadblack\SyllooPosCore\Services\AuditTrail;
+use Rishadblack\SyllooPosCore\Services\CommandTrust;
 use Rishadblack\SyllooPosCore\Services\ErpApiService;
 use Rishadblack\SyllooPosCore\Services\ErpCircuitBreaker;
 use Rishadblack\SyllooPosCore\Services\ErpLicenceCheck;
@@ -26,6 +27,7 @@ use Rishadblack\SyllooPosCore\Services\TableBills;
 use Rishadblack\SyllooPosCore\Services\TerminalProfile;
 use Rishadblack\SyllooPosCore\Support\AppVersion;
 use Rishadblack\SyllooPosCore\Support\DeviceState;
+use Rishadblack\SyllooPosCore\Support\LogText;
 use Rishadblack\SyllooPosCore\Support\TillQueues;
 use Throwable;
 
@@ -91,7 +93,7 @@ class SendHeartbeat implements ShouldBeUnique, ShouldQueue
         try {
             self::dispatch($reason);
         } catch (Throwable $exception) {
-            Log::warning('Heartbeat: could not queue the heartbeat: '.$exception->getMessage());
+            Log::warning('Heartbeat: could not queue the heartbeat: '.LogText::reason($exception));
         }
     }
 
@@ -111,7 +113,7 @@ class SendHeartbeat implements ShouldBeUnique, ShouldQueue
         try {
             $this->send();
         } catch (Throwable $exception) {
-            Log::warning('Heartbeat: could not send the heartbeat: '.$exception->getMessage(), ['reason' => $this->reason]);
+            Log::warning('Heartbeat: could not send the heartbeat: '.LogText::reason($exception), ['reason' => $this->reason]);
         }
     }
 
@@ -135,7 +137,7 @@ class SendHeartbeat implements ShouldBeUnique, ShouldQueue
         try {
             $response = (new ErpApiService)->health($payload);
         } catch (Throwable $exception) {
-            Log::info('Heartbeat: the ERP could not be reached: '.$exception->getMessage());
+            Log::info('Heartbeat: the ERP could not be reached: '.LogText::reason($exception));
 
             return;
         }
@@ -173,6 +175,8 @@ class SendHeartbeat implements ShouldBeUnique, ShouldQueue
         ];
 
         SyncStatusService::rememberServerHealth($serverHealth);
+        // The secret the ERP signs its live commands with (CommandTrust): from now on unsigned ones are refused.
+        rescue(fn () => app(CommandTrust::class)->rememberFromReply($response->json('data')));
         Order::rememberTerminalSerial($response->json('data.terminal_serial'));
 
         // The device state (plan, blocked, minimum version), the outlet, the lock (audit A6) and a reset the ERP
@@ -204,7 +208,8 @@ class SendHeartbeat implements ShouldBeUnique, ShouldQueue
             PullTerminalProfile::dispatch();
         }
 
-        if ($serverHealth['outlet_ready'] && $payload['pending_orders'] > 0) {
+        // Also a sale whose upload was cut (the app closed in the middle): it counts as failed, not as waiting.
+        if ($serverHealth['outlet_ready'] && ($payload['pending_orders'] > 0 || PushErpJob::pendingQuery()->exists())) {
             PushErpJob::dispatch();
         }
 

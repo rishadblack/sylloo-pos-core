@@ -2491,12 +2491,6 @@ parameters:
 			path: src/Models/ProductPricing.php
 
 		-
-			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Setting\:\:\$value\.$#'
-			identifier: property.notFound
-			count: 1
-			path: src/Models/Setting.php
-
-		-
 			message: '#^Class Rishadblack\\SyllooPosCore\\Models\\Setting uses generic trait Illuminate\\Database\\Eloquent\\Factories\\HasFactory but does not specify its types\: TFactory$#'
 			identifier: missingType.generics
 			count: 1
@@ -3783,7 +3777,7 @@ parameters:
 		-
 			message: '#^Access to an undefined property Illuminate\\Database\\Eloquent\\Collection\<int, Rishadblack\\SyllooPosCore\\Models\\Product\>\|Rishadblack\\SyllooPosCore\\Models\\Product\:\:\$name\.$#'
 			identifier: property.notFound
-			count: 3
+			count: 4
 			path: src/Services/SaleReturns.php
 
 		-
@@ -4009,62 +4003,8 @@ parameters:
 			path: src/Services/SaleReturns.php
 
 		-
-			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Transaction\:\:\$payment_method_id\.$#'
-			identifier: property.notFound
-			count: 1
-			path: src/Services/ShiftRegister.php
-
-		-
-			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Transaction\:\:\$store_credit\.$#'
-			identifier: property.notFound
-			count: 1
-			path: src/Services/ShiftRegister.php
-
-		-
-			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\Transaction\:\:\$total\.$#'
-			identifier: property.notFound
-			count: 2
-			path: src/Services/ShiftRegister.php
-
-		-
 			message: '#^Method Rishadblack\\SyllooPosCore\\Services\\ShiftRegister\:\:move\(\) should return Rishadblack\\SyllooPosCore\\Models\\CashMovement but returns Illuminate\\Database\\Eloquent\\Model\.$#'
 			identifier: return.type
-			count: 1
-			path: src/Services/ShiftRegister.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<\(int\|string\),Illuminate\\Support\\Collection\<int, array\<string, bool\|float\|string\>\>\>\:\:map\(\) contains unresolvable type\.$#'
-			identifier: argument.unresolvableType
-			count: 1
-			path: src/Services/ShiftRegister.php
-
-		-
-			message: '#^Parameter \#1 \$callback of method Illuminate\\Support\\Collection\<int,array\<mixed\>\>\:\:sortByDesc\(\) contains unresolvable type\.$#'
-			identifier: argument.unresolvableType
-			count: 1
-			path: src/Services/ShiftRegister.php
-
-		-
-			message: '#^Return type of call to method Illuminate\\Support\\Collection\<\(int\|string\),Illuminate\\Support\\Collection\<int, array\<string, bool\|float\|string\>\>\>\:\:map\(\) contains unresolvable type\.$#'
-			identifier: method.unresolvableReturnType
-			count: 1
-			path: src/Services/ShiftRegister.php
-
-		-
-			message: '#^Return type of call to method Illuminate\\Support\\Collection\<\(int\|string\),array\<mixed\>\>\:\:values\(\) contains unresolvable type\.$#'
-			identifier: method.unresolvableReturnType
-			count: 1
-			path: src/Services/ShiftRegister.php
-
-		-
-			message: '#^Return type of call to method Illuminate\\Support\\Collection\<int,array\<mixed\>\>\:\:all\(\) contains unresolvable type\.$#'
-			identifier: method.unresolvableReturnType
-			count: 1
-			path: src/Services/ShiftRegister.php
-
-		-
-			message: '#^Return type of call to method Illuminate\\Support\\Collection\<int,array\<mixed\>\>\:\:values\(\) contains unresolvable type\.$#'
-			identifier: method.unresolvableReturnType
 			count: 1
 			path: src/Services/ShiftRegister.php
 
@@ -4083,7 +4023,7 @@ parameters:
 		-
 			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\PosStaff\:\:\$max_discount_percent\.$#'
 			identifier: property.notFound
-			count: 1
+			count: 2
 			path: src/Services/StaffDirectory.php
 
 		-
@@ -4095,26 +4035,14 @@ parameters:
 		-
 			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\User\:\:\$max_discount_percent\.$#'
 			identifier: property.notFound
-			count: 1
+			count: 2
 			path: src/Services/StaffDirectory.php
 
 		-
 			message: '#^Using nullsafe property access "\?\-\>max_discount_percent" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
-			count: 1
+			count: 2
 			path: src/Services/StaffDirectory.php
-
-		-
-			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\OrderItem\:\:\$kitchen_sent_quantity\.$#'
-			identifier: property.notFound
-			count: 1
-			path: src/Services/StockAvailability.php
-
-		-
-			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\OrderItem\:\:\$order_status\.$#'
-			identifier: property.notFound
-			count: 1
-			path: src/Services/StockAvailability.php
 
 		-
 			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\OrderItem\:\:\$order_type\.$#'
@@ -4126,12 +4054,6 @@ parameters:
 			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\OrderItem\:\:\$product_id\.$#'
 			identifier: property.notFound
 			count: 3
-			path: src/Services/StockAvailability.php
-
-		-
-			message: '#^Access to an undefined property Rishadblack\\SyllooPosCore\\Models\\OrderItem\:\:\$quantity\.$#'
-			identifier: property.notFound
-			count: 1
 			path: src/Services/StockAvailability.php
 
 		-

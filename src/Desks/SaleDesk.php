@@ -29,6 +29,7 @@ use Rishadblack\SyllooPosCore\Services\UnitConversion;
 use Rishadblack\SyllooPosCore\Support\RestaurantMode;
 use Rishadblack\SyllooPosCore\Support\ScaleBarcode;
 use Rishadblack\SyllooPosCore\Support\SerialNumbers;
+use Rishadblack\SyllooPosCore\Support\TillNumbers;
 use Rishadblack\SyllooPosCore\Support\VariantLabels;
 use Throwable;
 
@@ -96,6 +97,20 @@ class SaleDesk
      * Amounts below half a cent are rounding noise, not money the customer still owes (Terminal::MONEY_EPSILON).
      */
     public const MONEY_EPSILON = 0.005;
+
+    /**
+     * The most one amount can be, as on the PC till (WithTerminalPayment): a barcode scanned into the money box is not money.
+     */
+    public const MAX_AMOUNT = 9999999999;
+
+    /**
+     * What else the office takes in one sale (its PosOrderRules): a sale above these would never reach it.
+     */
+    public const MAX_QUANTITY = 9999999;
+
+    public const MAX_LINES = 500;
+
+    public const MAX_NOTE = 2000;
 
     /**
      * Why a line is removed (WithTerminalItems::VOID_REASONS): kept in the audit trail as written here, shown to the
@@ -759,6 +774,10 @@ class SaleDesk
             return __('till.quantity_more_than_zero');
         }
 
+        if ((float) $typed > self::MAX_QUANTITY) {
+            return self::sizeProblem([$typed]);
+        }
+
         $this->setQuantity($rowId, (float) $typed);
 
         return null;
@@ -853,6 +872,10 @@ class SaleDesk
 
         if (! is_numeric($price) || (float) $price < 0) {
             throw new SaleRefused(__('till.price_change_number'));
+        }
+
+        if ((float) $price > self::MAX_AMOUNT) {
+            throw new SaleRefused(__('till.amount_too_large'));
         }
 
         $reason = filled($reason) ? mb_substr(trim((string) $reason), 0, 191) : null;
@@ -1004,8 +1027,8 @@ class SaleDesk
 
         $available = $availability['available'];
         $text = $availability['is_kit']
-            ? __('till.stock_kit', ['ready' => StockAvailability::quantityText($availability['ready']), 'parts' => StockAvailability::quantityText((float) $availability['buildable'])])
-            : ($available > 0 ? __('till.stock_in', ['count' => StockAvailability::quantityText($available)]) : __('till.stock_out'));
+            ? __('till.stock_kit', ['ready' => TillNumbers::digits(StockAvailability::quantityText($availability['ready'])), 'parts' => TillNumbers::digits(StockAvailability::quantityText((float) $availability['buildable']))])
+            : ($available > 0 ? __('till.stock_in', ['count' => TillNumbers::digits(StockAvailability::quantityText($available))]) : __('till.stock_out'));
 
         return [
             'text' => $text,
@@ -1222,7 +1245,7 @@ class SaleDesk
             return null;
         }
 
-        $limit = blank($cashierId) ? null : User::query()->find($cashierId)?->getAttribute('max_discount_percent');
+        $limit = blank($cashierId) ? null : app(StaffDirectory::class)->discountLimit(User::query()->find($cashierId));
 
         return $limit > 0 ? __('till.discount_over_limit', ['limit' => $limit]) : __('till.discount_not_allowed');
     }
@@ -1281,6 +1304,8 @@ class SaleDesk
             throw new SaleRefused(__('till.charge_number'));
         } elseif ((float) $amount < 0) {
             throw new SaleRefused(__('till.charge_not_negative'));
+        } elseif ((float) $amount > self::MAX_AMOUNT) {
+            throw new SaleRefused(__('till.amount_too_large'));
         }
 
         $details = trim((string) $details);
@@ -1294,7 +1319,7 @@ class SaleDesk
     public function setNote(?string $note): void
     {
         $note = trim((string) $note);
-        $this->order['note'] = $note === '' ? null : $note;
+        $this->order['note'] = $note === '' ? null : mb_substr($note, 0, self::MAX_NOTE);
     }
 
     /**
@@ -1427,8 +1452,12 @@ class SaleDesk
             throw new SaleRefused(__('till.cart_empty'));
         }
 
-        if ($amount <= 0) {
+        if (round($amount, 2) <= 0) {
             throw new SaleRefused(__('till.amount_more_than_zero'));
+        }
+
+        if ($amount > self::MAX_AMOUNT) {
+            throw new SaleRefused(__('till.amount_too_large'));
         }
 
         $totalDue = $this->totals($payments, (string) $method->id)['total_due'];
@@ -1863,6 +1892,10 @@ class SaleDesk
             }
         }
 
+        if ($problem = self::sizeProblem(array_column($this->lines, 'quantity'), (float) $this->amounts()['net_amount'])) {
+            throw new SaleRefused($problem);
+        }
+
         // The order discount as the cashier may give it (or a manager approved), and the charge (Terminal::salesValidation()).
         if ($error = $this->discountError($this->order['discount'] ?? null, $cashierId)) {
             throw new SaleRefused($error);
@@ -1873,6 +1906,27 @@ class SaleDesk
         if ($charge !== null && (! is_numeric($charge) || (float) $charge < 0)) {
             throw new SaleRefused(__('till.charge_not_negative'));
         }
+    }
+
+    /**
+     * Why a sale is too big for the office, or null: a barcode scanned into the quantity box makes a sale the office
+     * refuses for ever. The PC till asks the same (Terminal::salesValidation()).
+     *
+     * @param  array<int, mixed>  $quantities  one per line
+     */
+    public static function sizeProblem(array $quantities, float $netAmount = 0.0): ?string
+    {
+        if (count($quantities) > self::MAX_LINES) {
+            return __('till.too_many_lines', ['max' => self::MAX_LINES]);
+        }
+
+        foreach ($quantities as $quantity) {
+            if ((float) $quantity > self::MAX_QUANTITY) {
+                return __('till.quantity_too_large', ['max' => number_format(self::MAX_QUANTITY)]);
+            }
+        }
+
+        return $netAmount > self::MAX_AMOUNT ? __('till.total_too_large') : null;
     }
 
     /**
@@ -1890,6 +1944,10 @@ class SaleDesk
         foreach ($payments as $payment) {
             if ((float) ($payment['amount'] ?? 0) <= 0) {
                 throw new SaleRefused(__('till.amount_more_than_zero'));
+            }
+
+            if ((float) $payment['amount'] > self::MAX_AMOUNT) {
+                throw new SaleRefused(__('till.amount_too_large'));
             }
         }
 
@@ -1990,7 +2048,7 @@ class SaleDesk
     protected static function paymentRow(PaymentMethod $method, float $given, ?string $ref = null, ?string $cardLast4 = null): array
     {
         $ref = trim((string) $ref);
-        $cardLast4 = trim((string) $cardLast4);
+        $cardLast4 = trim(numberBnToEn((string) $cardLast4));
 
         $paidAmount = round($given, 2);
         $chargeRule = $method->chargeRule();

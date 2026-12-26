@@ -8,6 +8,7 @@ use Rishadblack\SyllooPosCore\Models\Order;
 use Rishadblack\SyllooPosCore\Models\OrderItem;
 use Rishadblack\SyllooPosCore\Models\Setting;
 use Rishadblack\SyllooPosCore\Models\Transaction;
+use Rishadblack\SyllooPosCore\Support\LogText;
 use Throwable;
 
 /**
@@ -73,7 +74,7 @@ class OrderRetention
                 $removed += count($orderIds);
             } while (count($orderIds) === self::CHUNK);
         } catch (Throwable $exception) {
-            Log::warning('Order retention: could not remove old synced sales: '.$exception->getMessage());
+            Log::warning('Order retention: could not remove old synced sales: '.LogText::reason($exception));
         }
 
         if ($removed > 0) {

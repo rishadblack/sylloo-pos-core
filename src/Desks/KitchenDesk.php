@@ -14,6 +14,7 @@ use Rishadblack\SyllooPosCore\Services\KitchenTickets;
 use Rishadblack\SyllooPosCore\Services\ReceiptPrintService;
 use Rishadblack\SyllooPosCore\Services\SalePricing;
 use Rishadblack\SyllooPosCore\Support\KitchenStations;
+use Rishadblack\SyllooPosCore\Support\RestaurantMode;
 use Throwable;
 
 /**
@@ -32,7 +33,7 @@ use Throwable;
  */
 class KitchenDesk
 {
-    public function __construct(protected KitchenTickets $tickets, protected TablesDesk $tables) {}
+    public function __construct(protected KitchenTickets $tickets, protected TablesDesk $tables, protected HeldOrdersDesk $held) {}
 
     /**
      * Lines of the bill with something the kitchen does not have yet (WithTerminalKitchen::kitchen_unsent_count()).
@@ -75,6 +76,34 @@ class KitchenDesk
         });
 
         return ['cart' => $this->tables->resume((string) $bill[0]->id), 'tickets' => $bill[1]];
+    }
+
+    /**
+     * Hold and send to kitchen: a counter order (takeaway, or dine-in without a table) is held like any held order and
+     * what the kitchen does not have of it goes to its stations, in one transaction, before it is paid. Resumed, its
+     * lines remember what was sent, so a later send or the payment takes only what is new. Answers the held order and
+     * how many tickets were made; print them next ({@see self::printWaiting()}).
+     *
+     * @param  list<array<string, mixed>>  $payments
+     * @return array{order: Order, tickets: int}
+     *
+     * @throws SaleRefused
+     */
+    public function holdAndSend(SaleDesk $sale, array $payments = [], ?string $cashierId = null, ?string $heldOrderId = null): array
+    {
+        if (! RestaurantMode::isOn() || $sale->restaurant()['table'] !== null || $sale->restaurant()['share'] !== null) {
+            throw new SaleRefused(__('till.kitchen_needs_counter_order'));
+        }
+
+        if (! $sale->isEmpty() && $this->unsentCount($sale->lines()) === 0) {
+            throw new SaleRefused(__('till.kitchen_nothing_new'));
+        }
+
+        return DB::transaction(function () use ($sale, $payments, $cashierId, $heldOrderId): array {
+            $order = $this->held->hold($sale, $payments, $cashierId, $heldOrderId);
+
+            return ['order' => $order, 'tickets' => $this->tickets->send($order)->count()];
+        });
     }
 
     /**
@@ -125,16 +154,87 @@ class KitchenDesk
      */
     public function takeOff(SaleDesk $sale, array $table, array $payments, string $rowId, float $to, ?string $reason, ?string $approvedBy, ?string $cashierId): array
     {
+        $taken = $this->takenOff($sale->lines(), $rowId, $to, $reason);
+
+        if ($taken === null) {
+            return $this->tables->resume((string) $table['bill_id']);
+        }
+
+        $this->recordTakenOff($taken, $table['name'] ?? null, $reason, $this->billCode($table), $approvedBy, $cashierId);
+
+        $bill = DB::transaction(function () use ($sale, $table, $payments, $cashierId, $taken) {
+            $bill = $this->tables->save(SaleDesk::forContact($sale->contactId(), $taken['kept'])->withOrder($sale->order()), $table, $payments, $cashierId);
+            $this->tickets->cancel($bill, $taken['cancel']);
+
+            return $bill;
+        });
+
+        return $this->tables->resume((string) $bill->id);
+    }
+
+    /**
+     * The same for a resumed held order the kitchen has ({@see self::holdAndSend()}): it stays held with what is left.
+     * Its last line taken off, the held order goes: null is answered and the cart has no lines and no held order.
+     *
+     * @param  list<array<string, mixed>>  $payments
+     * @return array<string, mixed>|null
+     *
+     * @throws SaleRefused
+     */
+    public function takeOffHeld(SaleDesk $sale, string $heldOrderId, array $payments, string $rowId, float $to, ?string $reason, ?string $approvedBy, ?string $cashierId): ?array
+    {
+        $order = Order::query()->heldOnly()->find($heldOrderId);
+
+        if ($order === null) {
+            throw new SaleRefused(__('till.held_not_found'));
+        }
+
+        $taken = $this->takenOff($sale->lines(), $rowId, $to, $reason);
+
+        if ($taken === null) {
+            return $this->held->resume($heldOrderId);
+        }
+
+        DB::transaction(function () use ($sale, $order, $payments, $taken, $reason, $approvedBy, $cashierId): void {
+            $this->recordTakenOff($taken, null, $reason, (string) $order->getAttribute('code'), $approvedBy, $cashierId);
+
+            if ($taken['kept'] !== []) {
+                $order = $this->held->hold(
+                    SaleDesk::forContact($sale->contactId(), $taken['kept'])->withOrder($sale->order())->withRestaurant($sale->restaurant()['sale_mode']),
+                    $payments, $cashierId, (string) $order->id,
+                );
+            }
+
+            $this->tickets->cancel($order, $taken['cancel']);
+
+            if ($taken['kept'] === []) {
+                $this->held->discard((string) $order->id);
+            }
+        });
+
+        return $taken['kept'] === [] ? null : $this->held->resume($heldOrderId);
+    }
+
+    /**
+     * The lines left and the CANCEL lines when a line the kitchen has comes down to $to (0 removes it); null when the
+     * kitchen needs no ticket for it.
+     *
+     * @param  list<array<string, mixed>>  $lines
+     * @return array{line: array<string, mixed>, cancelled: float, kept: list<array<string, mixed>>, cancel: list<array<string, mixed>>}|null
+     *
+     * @throws SaleRefused
+     */
+    protected function takenOff(array $lines, string $rowId, float $to, ?string $reason): ?array
+    {
         if (! in_array($reason, SaleDesk::VOID_REASONS, true)) {
             throw new SaleRefused(__('till.void_reason_needed'));
         }
 
-        $lines = $sale->lines();
         $key = collect($lines)->search(fn (array $line) => (string) $line['row_id'] === $rowId);
         $to = max(0.0, round($to, 6));
 
         if ($key === false || ! self::needsVoid($lines[$key], $to)) {
-            return $this->tables->resume((string) $table['bill_id']);
+            return null;
         }
 
         $line = $lines[$key];
@@ -170,21 +270,20 @@ class KitchenDesk
             $kept[] = $other;
         }
 
+        return ['line' => $line, 'cancelled' => $cancelled, 'kept' => $kept, 'cancel' => $cancel];
+    }
+
+    /**
+     * @param  array{line: array<string, mixed>, cancelled: float, kept: list<array<string, mixed>>, cancel: list<array<string, mixed>>}  $taken
+     */
+    protected function recordTakenOff(array $taken, ?string $table, ?string $reason, ?string $code, ?string $approvedBy, ?string $cashierId): void
+    {
         AuditTrail::record('kitchen_cancelled', [
-            'product_id' => $line['product_id'] ?? null,
-            'product' => $line['name'] ?? null,
-            'quantity' => $cancelled,
-            'table' => $table['name'] ?? null,
-        ], $reason, $this->billCode($table), $approvedBy, $cashierId);
-
-        $bill = DB::transaction(function () use ($sale, $kept, $table, $payments, $cashierId, $cancel) {
-            $bill = $this->tables->save(SaleDesk::forContact($sale->contactId(), $kept)->withOrder($sale->order()), $table, $payments, $cashierId);
-            $this->tickets->cancel($bill, $cancel);
-
-            return $bill;
-        });
-
-        return $this->tables->resume((string) $bill->id);
+            'product_id' => $taken['line']['product_id'] ?? null,
+            'product' => $taken['line']['name'] ?? null,
+            'quantity' => $taken['cancelled'],
+            'table' => $table,
+        ], $reason, $code, $approvedBy, $cashierId);
     }
 
     /**
@@ -512,13 +611,14 @@ class KitchenDesk
     }
 
     /**
-     * A table's bill cleared while the kitchen has some of it (WithTerminalKitchen::cancelKitchenOfBill()): a CANCEL
+     * A table's bill cleared, or a held order discarded, while the kitchen has some of it
+     * (WithTerminalKitchen::cancelKitchenOfBill(), DraftOrderList::discard()): a CANCEL
      * ticket for every line the kitchen has, kept in the audit trail (`kitchen_cancelled`). Call it before the bill
-     * goes ({@see TablesDesk::discard()}), then print. Answers how many lines were cancelled.
+     * goes ({@see TablesDesk::discard()}, {@see HeldOrdersDesk::discard()}), then print. Answers how many lines were cancelled.
      */
     public function cancelBill(string $billId, ?string $cashierId = null): int
     {
-        $bill = Order::query()->tableBill()->find($billId);
+        $bill = Order::query()->draft()->find($billId);
 
         if ($bill === null) {
             return 0;

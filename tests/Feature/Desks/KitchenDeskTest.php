@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Queue;
 use Rishadblack\SyllooPosCore\Contracts\ReceiptPrinter;
+use Rishadblack\SyllooPosCore\Desks\HeldOrdersDesk;
 use Rishadblack\SyllooPosCore\Desks\KitchenDesk;
 use Rishadblack\SyllooPosCore\Desks\SaleDesk;
 use Rishadblack\SyllooPosCore\Desks\SaleRefused;
@@ -12,6 +13,8 @@ use Rishadblack\SyllooPosCore\Models\Category;
 use Rishadblack\SyllooPosCore\Models\KitchenStation;
 use Rishadblack\SyllooPosCore\Models\KitchenTicket;
 use Rishadblack\SyllooPosCore\Models\Order;
+use Rishadblack\SyllooPosCore\Models\Setting;
+use Rishadblack\SyllooPosCore\Services\TerminalProfile;
 use Rishadblack\SyllooPosCore\Support\KitchenStations;
 
 /*
@@ -246,4 +249,102 @@ it('prints every ticket on the receipt printer, headed Kitchen, while the ERP se
 
     expect(KitchenTicket::query()->first()->station)->toBe(KitchenStations::RECEIPT_STATION)
         ->and($this->printer->printed[0]['printer'])->toBeNull();
+});
+
+/**
+ * A takeaway order with these products (one each), not held yet.
+ */
+function counterOrder(array $products): SaleDesk
+{
+    $sale = SaleDesk::forWalkIn();
+
+    foreach ($products as $product) {
+        $sale->add((string) $product->id);
+    }
+
+    return $sale->withRestaurant('takeaway');
+}
+
+it('holds a counter order and sends it to the kitchen before it is paid, then only what is new', function () {
+    $sent = $this->desk->holdAndSend(counterOrder([$this->rice, $this->tea]));
+    $id = (string) $sent['order']->id;
+    $held = app(HeldOrdersDesk::class);
+
+    expect($sent['tickets'])->toBe(2)
+        ->and(Order::query()->heldOnly()->count())->toBe(1)
+        ->and($held->list()[0]['in_kitchen'])->toBeTrue()
+        ->and(KitchenTicket::query()->first()->order_id)->toBe($id);
+
+    $cart = $held->resume($id);
+    expect($cart['sale_mode'])->toBe('takeaway')
+        ->and($this->desk->unsentCount($cart['lines']))->toBe(0)
+        ->and(fn () => $this->desk->holdAndSend(SaleDesk::forWalkIn($cart['lines']), [], null, $id))->toThrow(SaleRefused::class, __('till.kitchen_nothing_new'));
+
+    $sale = SaleDesk::forWalkIn($cart['lines']);
+    $sale->change($cart['lines'][0]['row_id'], 1);
+    $this->desk->holdAndSend($sale, [], null, $id);
+
+    expect(Order::query()->heldOnly()->count())->toBe(1)
+        ->and(KitchenTicket::query()->count())->toBe(3)
+        ->and(KitchenTicket::query()->latest('number')->first()->lines[0])->toMatchArray(['name' => 'Fried rice', 'quantity' => 1.0]);
+});
+
+it('prints nothing for a plain hold, and holds nothing for the kitchen in a shop or on a table', function () {
+    app(HeldOrdersDesk::class)->hold(counterOrder([$this->rice]));
+    expect(KitchenTicket::query()->count())->toBe(0)
+        ->and(app(HeldOrdersDesk::class)->list()[0]['in_kitchen'])->toBeFalse();
+
+    $bill = kitchenBill([$this->tea]);
+    expect(fn () => $this->desk->holdAndSend(SaleDesk::forWalkIn($bill['lines'])->withRestaurant('dine-in', $bill['table'])))->toThrow(SaleRefused::class);
+
+    Setting::put(TerminalProfile::SETTING, json_encode(['features' => ['restaurant' => false]]));
+    expect(fn () => $this->desk->holdAndSend(counterOrder([$this->rice])))->toThrow(SaleRefused::class)
+        ->and(KitchenTicket::query()->count())->toBe(0);
+});
+
+it('takes a sent line off a held order with a CANCEL ticket, and drops the held order with its last line', function () {
+    $sent = $this->desk->holdAndSend(counterOrder([$this->rice, $this->tea]));
+    $id = (string) $sent['order']->id;
+    $cart = app(HeldOrdersDesk::class)->resume($id);
+    $sale = SaleDesk::forWalkIn($cart['lines'])->withRestaurant($cart['sale_mode']);
+
+    expect(fn () => $this->desk->takeOffHeld($sale, $id, [], $cart['lines'][0]['row_id'], 0, null, null, null))->toThrow(SaleRefused::class);
+
+    $after = $this->desk->takeOffHeld($sale, $id, [], $cart['lines'][0]['row_id'], 0, 'Customer changed their mind', 'mgr-1', null);
+    $audit = AuditLog::query()->where('action', 'kitchen_cancelled')->first();
+
+    expect(collect($after['lines'])->pluck('name')->all())->toBe(['Tea'])
+        ->and($after['sale_mode'])->toBe('takeaway')
+        ->and($audit->approved_by)->toBe('mgr-1')
+        ->and($audit->order_code)->toBe($sent['order']->code)
+        ->and(KitchenTicket::query()->where('kind', KitchenTicket::KIND_CANCEL)->count())->toBe(1);
+
+    $last = $this->desk->takeOffHeld(SaleDesk::forWalkIn($after['lines']), $id, [], $after['lines'][0]['row_id'], 0, 'Customer changed their mind', null, null);
+
+    expect($last)->toBeNull()
+        ->and(Order::query()->heldOnly()->count())->toBe(0)
+        ->and(KitchenTicket::query()->where('kind', KitchenTicket::KIND_CANCEL)->count())->toBe(2)
+        ->and(KitchenTicket::query()->latest('number')->first()->order->code)->toBe($sent['order']->code);
+});
+
+it('cancels in the kitchen what it has of a held order that is discarded', function () {
+    $id = (string) $this->desk->holdAndSend(counterOrder([$this->rice, $this->tea]))['order']->id;
+
+    expect($this->desk->cancelBill($id))->toBe(2)
+        ->and(app(HeldOrdersDesk::class)->discard($id))->toBeTrue()
+        ->and(KitchenTicket::query()->where('kind', KitchenTicket::KIND_CANCEL)->count())->toBe(2);
+});
+
+it('makes the held order itself the sale when it is paid, with its number and what the kitchen has', function () {
+    $held = $this->desk->holdAndSend(counterOrder([$this->rice]))['order'];
+    $cart = app(HeldOrdersDesk::class)->resume((string) $held->id);
+
+    $sale = SaleDesk::forWalkIn($cart['lines'])->withHeldOrder($cart['held_order_id'])->complete(tillCash(), 200.0, null);
+    app(HeldOrdersDesk::class)->finish($cart['held_order_id']);
+
+    expect((string) $sale->id)->toBe((string) $held->id)
+        ->and($sale->code)->toBe($held->code)
+        ->and($sale->fresh()->isDraft())->toBeFalse()
+        ->and((float) $sale->orderItem()->sole()->kitchen_sent_quantity)->toBe(1.0)
+        ->and(Order::query()->heldOnly()->count())->toBe(0);
 });

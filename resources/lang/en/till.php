@@ -247,6 +247,7 @@ return [
     'split_whole_bill' => 'That is the whole bill: pay it as usual.',
     'table_move_needs_approval' => 'This bill belongs to another cashier. A manager must approve the move.',
     'kitchen_needs_table' => 'Only a table bill goes to the kitchen.',
+    'kitchen_needs_counter_order' => 'Hold and send to kitchen is for a counter order on a restaurant till.',
     'kitchen_nothing_new' => 'Nothing new to send to the kitchen.',
     'kitchen_sent_one' => 'Sent to the kitchen',
     'kitchen_sent_many' => 'Sent to :count kitchen stations',

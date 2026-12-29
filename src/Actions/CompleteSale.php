@@ -47,7 +47,7 @@ use RuntimeException;
 class CompleteSale
 {
     /**
-     * @param  array{desktop_pos_id: string, contact_id: string, cashier_id: ?string, totals: array<string, float|int>, lines: list<array<string, mixed>>, payments: list<array<string, mixed>>, due_date?: ?string, discount?: ?string, discount_approved_by?: ?string, additional_charge_details?: ?string, note?: ?string, affiliate_code?: ?string, coupon_code?: ?string, coupon_discount?: float|int|null, exchange_return_id?: ?string, sale_mode?: ?string, table?: ?array<string, mixed>, share?: ?array<string, mixed>}  $sale
+     * @param  array{desktop_pos_id: string, contact_id: string, cashier_id: ?string, totals: array<string, float|int>, lines: list<array<string, mixed>>, payments: list<array<string, mixed>>, due_date?: ?string, discount?: ?string, discount_approved_by?: ?string, additional_charge_details?: ?string, note?: ?string, affiliate_code?: ?string, coupon_code?: ?string, coupon_discount?: float|int|null, exchange_return_id?: ?string, sale_mode?: ?string, table?: ?array<string, mixed>, share?: ?array<string, mixed>, held_order_id?: ?string}  $sale
      */
     public function handle(array $sale): Order
     {
@@ -199,9 +199,14 @@ class CompleteSale
             default => 2,
         };
 
-        // A table's bill becomes the sale, with its number (the PC saves the open draft as the sale).
+        // A table's bill, or a resumed held order, becomes the sale with its number (the PC saves the draft as the sale).
         $billId = $sale['table']['bill_id'] ?? null;
-        $order = filled($billId) ? Order::query()->tableBill()->find($billId) : null;
+        $heldId = empty($sale['table']) && empty($sale['share']) ? ($sale['held_order_id'] ?? null) : null;
+        $order = match (true) {
+            filled($billId) => Order::query()->tableBill()->find($billId),
+            filled($heldId) => Order::query()->heldOnly()->find($heldId),
+            default => null,
+        };
 
         if ($order !== null) {
             $order->orderItem()->delete();

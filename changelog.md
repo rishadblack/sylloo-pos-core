@@ -2,6 +2,15 @@
 
 All notable changes to `rishadblack/sylloo-pos-core` are documented in this file.
 
+## 1.7.0 - 2026-12-29
+
+- **Hold and send to kitchen** (`KitchenDesk::holdAndSend()`, `takeOffHeld()`): a counter order is held and its kitchen
+  tickets are made before it is paid; later only what is new goes. A sent line taken off, or a held order discarded
+  (`cancelBill()` before `HeldOrdersDesk::discard()`), makes a CANCEL ticket. A held order comes back with its dine-in or
+  takeaway (`sale_mode`), and the list says which the kitchen has (`in_kitchen`).
+- A resumed held order becomes the sale itself and keeps its number (`SaleDesk::withHeldOrder()`), as on the PC till.
+- What the kitchen has of a held order counts against the stock shown, like a table's.
+
 ## 1.6.0 - 2026-12-26
 
 - Text `device.opened_in_app` (en, bn): the PC till's sign-in page opened in Sylloo App.

@@ -144,6 +144,11 @@ class SaleDesk
     protected array $restaurant = ['sale_mode' => null, 'table' => null, 'share' => null];
 
     /**
+     * The held order the cart came from ({@see self::withHeldOrder()}).
+     */
+    protected ?string $heldOrderId = null;
+
+    /**
      * The order extras as a face keeps them: none at first.
      *
      * @var array{discount: ?string, discount_approved_for: ?string, discount_approved_by: ?string, discount_approved_percent: ?float, additional_charge: ?float, additional_charge_details: ?string, note: ?string}
@@ -457,6 +462,17 @@ class SaleDesk
             'table' => $table,
             'share' => $share,
         ];
+
+        return $this;
+    }
+
+    /**
+     * The same desk for a resumed held order: completing it makes the held order itself the sale, with its number (the
+     * kitchen's ticket and the receipt say the same one).
+     */
+    public function withHeldOrder(?string $heldOrderId): self
+    {
+        $this->heldOrderId = blank($heldOrderId) ? null : $heldOrderId;
 
         return $this;
     }
@@ -1977,6 +1993,7 @@ class SaleDesk
             'exchange_return_id' => collect($payments)->contains(fn (array $payment) => ! empty($payment['exchange'])) ? $this->exchangeReturnId : null,
             // A restaurant's sale: its mode, the table whose bill it pays, the split bill a share leaves.
             ...$this->restaurant,
+            'held_order_id' => $this->heldOrderId,
         ]);
     }
 

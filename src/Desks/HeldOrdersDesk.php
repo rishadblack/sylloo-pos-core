@@ -93,7 +93,7 @@ class HeldOrdersDesk
      * The held orders, the last held first, found by the order's number or the customer's name or mobile
      * (DraftOrderList::render()). `held_at` is the moment (`Y-m-d H:i:s`); the screen writes it.
      *
-     * @return list<array{id: string, code: string, customer: string, mobile: ?string, walk_in: bool, items: int, total: float, paid: float, held_at: string}>
+     * @return list<array{id: string, code: string, customer: string, mobile: ?string, walk_in: bool, items: int, total: float, paid: float, in_kitchen: bool, held_at: string}>
      */
     public function list(string $search = '', int $limit = self::LISTED): array
     {
@@ -102,6 +102,7 @@ class HeldOrdersDesk
         return Order::query()->heldOnly()
             ->with(['contact:id,name,mobile,is_walk_in'])
             ->withCount('orderItem')
+            ->withSum('orderItem', 'kitchen_sent_quantity')
             ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $query) => $query
                 ->where('orders.code', 'like', "%{$search}%")
                 ->orWhereHas('contact', fn (Builder $query) => $query
@@ -119,6 +120,7 @@ class HeldOrdersDesk
                 'items' => (int) $order->getAttribute('order_item_count'),
                 'total' => round((float) $order->getAttribute('net_amount'), 2),
                 'paid' => round((float) $order->getAttribute('paid_amount'), 2),
+                'in_kitchen' => (float) $order->getAttribute('order_item_sum_kitchen_sent_quantity') > 0,
                 'held_at' => $order->getAttribute('updated_at')?->format('Y-m-d H:i:s') ?? '',
             ])->values()->all();
     }
@@ -137,7 +139,7 @@ class HeldOrdersDesk
      * numbers; a new price or line discount made before it was held, with who approved it), its customer, its order
      * extras (an approved discount stays approved) and its part payments. It replaces the cart on the screen.
      *
-     * @return array{held_order_id: string, code: string, customer_id: ?string, lines: list<array<string, mixed>>, order: array<string, mixed>, payments: list<array<string, mixed>>}
+     * @return array{held_order_id: string, code: string, customer_id: ?string, lines: list<array<string, mixed>>, order: array<string, mixed>, payments: list<array<string, mixed>>, sale_mode: ?string}
      *
      * @throws SaleRefused
      */
@@ -161,7 +163,7 @@ class HeldOrdersDesk
      * A restaurant's line also comes back with what the kitchen has of it, its note and its add-ons under their dish
      * (WithTerminalDraft::resumeDraft(), WithTerminalAddons::resumeAddonLinks()).
      *
-     * @return array{held_order_id: string, code: string, customer_id: ?string, lines: list<array<string, mixed>>, order: array<string, mixed>, payments: list<array<string, mixed>>}
+     * @return array{held_order_id: string, code: string, customer_id: ?string, lines: list<array<string, mixed>>, order: array<string, mixed>, payments: list<array<string, mixed>>, sale_mode: ?string}
      */
     public function cartOf(Order $order): array
     {
@@ -246,6 +248,7 @@ class HeldOrdersDesk
             'lines' => $lines,
             'order' => $extras,
             'payments' => $payments,
+            'sale_mode' => filled($order->getAttribute('sale_mode')) ? (string) $order->getAttribute('sale_mode') : null,
         ];
     }
 
@@ -271,8 +274,8 @@ class HeldOrdersDesk
     }
 
     /**
-     * The sale of a resumed held order is saved: the held order leaves the list (on the PC the draft itself becomes
-     * the sale).
+     * The cart of a resumed held order went on elsewhere (a sale, a table's bill): the held order leaves the list. One
+     * that became the sale itself ({@see SaleDesk::withHeldOrder()}) is no held order any more and stays.
      */
     public function finish(?string $heldOrderId): void
     {

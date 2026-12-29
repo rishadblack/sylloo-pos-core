@@ -109,7 +109,7 @@ class StockAvailability
 
     /**
      * What completed sales not yet received by the office take of each item, in the item's own unit, and what open table
-     * bills already sent to the kitchen. A return not yet received puts its units back, so it counts against the sales.
+     * bills and held orders already sent to the kitchen. A return not yet received puts its units back, so it counts against the sales.
      * The database adds the lines up: a till that was offline for days holds thousands of them.
      *
      * @param  list<string>  $productIds
@@ -121,9 +121,9 @@ class StockAvailability
             ->join('orders', 'orders.id', '=', 'order_items.order_id')
             ->whereNull('orders.deleted_at')
             ->whereNull('orders.last_sync_at')
-            // A restaurant's open bills count what the kitchen already has (erp: docs/restaurant.md, phase 8).
+            // A restaurant's open bills and held orders count what the kitchen already has (erp: docs/restaurant.md, phase 8).
             ->where(fn ($query) => $query->where('orders.status', '!=', Order::STATUS_DRAFT)
-                ->orWhere(fn ($bill) => $bill->where('orders.status', Order::STATUS_DRAFT)->whereNotNull('orders.dining_table_id')->where('order_items.kitchen_sent_quantity', '>', 0)))
+                ->orWhere(fn ($bill) => $bill->where('orders.status', Order::STATUS_DRAFT)->where('order_items.kitchen_sent_quantity', '>', 0)))
             ->where(fn ($query) => $query->whereNull('orders.type')->orWhereIn('orders.type', [self::ORDER_TYPE_SALE, self::ORDER_TYPE_RETURN]))
             ->whereIn('order_items.product_id', $productIds)
             ->groupBy('order_items.product_id', 'order_items.unit_id', 'orders.type')

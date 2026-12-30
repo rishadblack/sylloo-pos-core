@@ -53,8 +53,12 @@ class SendHeartbeat implements ShouldBeUnique, ShouldQueue
 
     /**
      * The ERP being unreachable is not a failure of this job: it is never retried.
+     * A till closed or restarted while this ran leaves the job taken but not done: the next worker runs it again
+     * instead of failing it. A real error still ends it at once ({@see self::$maxExceptions}).
      */
-    public int $tries = 1;
+    public int $tries = 3;
+
+    public int $maxExceptions = 1;
 
     /**
      * Seconds the queued heartbeat stays unique.

@@ -103,9 +103,13 @@ class PushErpJob implements ShouldQueue
 
     /**
      * A push is tried once: the ERP being unreachable or refusing it is logged, never a failed job (failed uploads are
-     * reported to the ERP's sync gate, see {@see SyncStatusService::failedUploadsCount()}).
+     * reported to the ERP's sync gate, see {@see SyncStatusService::failedUploadsCount()}). A till closed or restarted
+     * during a push leaves the job taken but not done: the next worker runs it again instead of failing it (a sync
+     * sent twice is taken once, {@see ErpApiService::sync()}). A real error still ends it at once ({@see self::$maxExceptions}).
      */
-    public int $tries = 1;
+    public int $tries = 3;
+
+    public int $maxExceptions = 1;
 
     /**
      * @param  string|null  $since  with $force: resend only the orders created at or after this time

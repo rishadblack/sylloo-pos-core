@@ -15,8 +15,14 @@ class RefreshMemberPins implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
 
-    /** The office being away is not a failure: the next start asks again. */
-    public int $tries = 1;
+    /**
+     * The office being away is not a failure: the next start asks again.
+     * A till closed or restarted while this ran leaves the job taken but not done: the next worker runs it again
+     * instead of failing it. A real error still ends it at once ({@see self::$maxExceptions}).
+     */
+    public int $tries = 3;
+
+    public int $maxExceptions = 1;
 
     public int $uniqueFor = 60;
 

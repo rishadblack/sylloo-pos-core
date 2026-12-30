@@ -17,7 +17,14 @@ class RunDiagnosis implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable;
 
-    public int $tries = 1;
+    /**
+     * The diagnosis is collected once per request.
+     * A till closed or restarted while this ran leaves the job taken but not done: the next worker runs it again
+     * instead of failing it. A real error still ends it at once ({@see self::$maxExceptions}).
+     */
+    public int $tries = 3;
+
+    public int $maxExceptions = 1;
 
     public int $timeout = 120;
 

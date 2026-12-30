@@ -13,7 +13,10 @@ use Rishadblack\SyllooPosCore\Jobs\PullStaff;
 use Rishadblack\SyllooPosCore\Jobs\PullStart;
 use Rishadblack\SyllooPosCore\Jobs\PullTerminalProfile;
 use Rishadblack\SyllooPosCore\Jobs\PushErpJob;
+use Rishadblack\SyllooPosCore\Jobs\RefreshMemberPins;
+use Rishadblack\SyllooPosCore\Jobs\RefreshRemoteConfig;
 use Rishadblack\SyllooPosCore\Jobs\RegisterSync;
+use Rishadblack\SyllooPosCore\Jobs\RunDiagnosis;
 use Rishadblack\SyllooPosCore\Jobs\SendHeartbeat;
 use Rishadblack\SyllooPosCore\Models\Brand;
 use Rishadblack\SyllooPosCore\Services\LocalDataReset;
@@ -135,3 +138,17 @@ it('takes an image download up again after the till was closed in the middle of 
 
     expect($failed)->toBe([])->and(DB::table('jobs')->count())->toBe(0);
 });
+
+it('runs a job the till was closed in the middle of again, but still ends it at the first real error', function (object $job) {
+    // A job taken by a worker that was then stopped comes back with one attempt used: with a single try it would fail
+    // ("attempted too many times") without ever running again.
+    expect($job->tries)->toBeGreaterThan(1)
+        ->and($job->maxExceptions)->toBe(1);
+})->with([
+    'push' => fn () => new PushErpJob,
+    'heartbeat' => fn () => new SendHeartbeat,
+    'remote config' => fn () => new RefreshRemoteConfig,
+    'member PINs' => fn () => new RefreshMemberPins,
+    'diagnosis' => fn () => new RunDiagnosis,
+    'images' => fn () => new CacheErpImages,
+]);

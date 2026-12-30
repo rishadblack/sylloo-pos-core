@@ -2,6 +2,12 @@
 
 All notable changes to `rishadblack/sylloo-pos-core` are documented in this file.
 
+## 1.7.1 - 2026-12-30
+
+- A till closed or restarted while a background job ran (push, heartbeat, remote config, member PINs, diagnosis) no
+  longer reports "attempted too many times": the job is run again by the next worker (`$tries = 3`), and a real error
+  still ends it at once (`$maxExceptions = 1`).
+
 ## 1.7.0 - 2026-12-29
 
 - **Hold and send to kitchen** (`KitchenDesk::holdAndSend()`, `takeOffHeld()`): a counter order is held and its kitchen
